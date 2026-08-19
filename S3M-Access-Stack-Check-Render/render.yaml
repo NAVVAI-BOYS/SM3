@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: s3m-access-stack-check
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 60
+    healthCheckPath: /healthz
+    envVars:
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: RESEND_API_KEY
+        sync: false
+      - key: TEAM_EMAIL
+        sync: false

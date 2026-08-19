@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Access Stack Check · S3M Security</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0A1526; --bg2:#0D1A2F; --panel:#122138; --panel2:#16273F; --line:#22375A; --line2:#2C456E;
+  --ink:#EDF3FC; --mut:#9FB2CC; --dim:#7288A8;
+  --org:#F5821F; --org2:#FF9A3D; --blu:#3D6CC0; --blu2:#6FA2E8; --cyn:#5FD0EE; --grn:#3ECf8E; --red:#F26D6D; --amb:#F2B84B;
+  --paper:#FFFFFF;
+  --stick1:56px; --stick2:44px;
+  --a1:#F5821F; --a2:#5FD0EE; --a3:#6FA2E8; --a4:#3ECF8E;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:16px;line-height:1.62;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.disp{font-family:'Space Grotesk',Inter,sans-serif;letter-spacing:-.01em}
+.mono{font-family:'IBM Plex Mono',monospace}
+button{font-family:inherit;cursor:pointer}
+.wrap{max-width:1060px;margin:0 auto;padding:0 22px}
+.k{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--org);font-weight:600}
+.k.b{color:var(--blu2)} .k.c{color:var(--cyn)} .k.m{color:var(--mut)}
+a{color:var(--cyn)}
+.btn{display:inline-flex;align-items:center;gap:9px;background:var(--org);color:#14100A;border:none;border-radius:9px;padding:13px 22px;font-weight:700;font-size:15.5px;transition:transform .15s,box-shadow .15s;box-shadow:0 6px 22px rgba(245,130,31,.28)}
+.btn:hover{transform:translateY(-1px);box-shadow:0 10px 28px rgba(245,130,31,.38)}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line2);box-shadow:none}
+.btn.alt:hover{border-color:var(--blu2)}
+.btn.sm{padding:9px 15px;font-size:13.5px;border-radius:8px}
+/* top bar */
+.topbar{position:sticky;top:0;z-index:60;background:rgba(10,21,38,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar .in{display:flex;align-items:center;justify-content:space-between;max-width:1060px;margin:0 auto;padding:10px 22px}
+.brand{display:flex;align-items:center;gap:11px;color:var(--ink);text-decoration:none}
+.brand .nm{font-family:'Space Grotesk';font-weight:700;font-size:18px;line-height:1.1}
+.brand .tg{font-size:10.5px;color:var(--mut);letter-spacing:.02em}
+.curwrap{display:flex;gap:6px;align-items:center}
+.curbtn{background:var(--panel);border:1px solid var(--line);color:var(--mut);border-radius:7px;padding:6px 10px;font-size:12px;font-weight:600}
+.curbtn.on{border-color:var(--org);color:var(--org)}
+/* screens */
+.scr{display:none}.scr.on{display:block}
+/* HERO */
+.hero{position:relative;overflow:hidden;padding:54px 0 30px;background:
+ radial-gradient(900px 420px at 78% -10%, rgba(61,108,192,.22), transparent 62%),
+ radial-gradient(700px 380px at 12% 110%, rgba(245,130,31,.10), transparent 60%), var(--bg)}
+.hero .grid{display:grid;grid-template-columns:1.02fr 1fr;gap:38px;align-items:center}
+.hero h1{font-size:clamp(30px,4.6vw,46px);line-height:1.08;font-weight:700;margin:16px 0 14px}
+.hero h1 em{font-style:italic;color:var(--org)}
+.hero .sub{color:var(--mut);font-size:16.5px;max-width:52ch}
+.hero .ctas{display:flex;gap:12px;margin-top:22px;flex-wrap:wrap}
+.hero .tiny{margin-top:14px;color:var(--dim);font-size:12.5px}
+.rot{color:var(--cyn);border-bottom:2px solid rgba(95,208,238,.4)}
+.herosvgbox{background:linear-gradient(180deg,rgba(18,33,56,.55),rgba(13,26,47,.85));border:1px solid var(--line);border-radius:16px;padding:10px 8px 4px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.herosvgbox svg{width:100%;height:auto;display:block}
+.herocap{display:flex;justify-content:space-between;align-items:center;padding:4px 10px 8px;font-size:11.5px;color:var(--dim)}
+.hnode{cursor:pointer}
+@media(max-width:900px){.hero .grid{grid-template-columns:1fr}}
+/* what-is + lanes */
+.whatis{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--org);border-radius:12px;padding:16px 18px;margin:26px 0;color:var(--mut);font-size:14.5px}
+.whatis b{color:var(--ink)}
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:8px 0 20px}
+.lane{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;transition:border-color .15s,transform .15s;cursor:pointer}
+.lane:hover{border-color:var(--org);transform:translateY(-2px)}
+.lane h3{font-size:19px;margin:8px 0 8px}
+.lane p{color:var(--mut);font-size:14px}
+.lane .go{margin-top:14px;color:var(--org);font-weight:700;font-size:14px}
+@media(max-width:760px){.lanes{grid-template-columns:1fr}}
+.hands{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:6px 0 40px}
+.hand{background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:14px}
+.hand .k{color:var(--cyn)} .hand p{font-size:13px;color:var(--mut);margin-top:6px}
+@media(max-width:760px){.hands{grid-template-columns:1fr 1fr}}
+.notbox{border:1px dashed var(--line2);border-radius:11px;padding:14px 16px;color:var(--dim);font-size:13.5px;margin-bottom:44px}
+.notbox b{color:var(--mut)}
+/* QUESTIONS */
+.qbar{position:sticky;top:var(--stick1);z-index:50;background:rgba(13,26,47,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.qbar .in{max-width:760px;margin:0 auto;padding:10px 22px;display:flex;justify-content:space-between;align-items:center;font-size:12.5px}
+.qbar .sect{font-weight:600}
+.qtrack{height:3px;background:var(--line)}
+.qfill{height:3px;background:linear-gradient(90deg,var(--org),var(--cyn));width:0;transition:width .3s}
+.qscreen{max-width:760px;margin:0 auto;padding:34px 22px 80px}
+.qq{font-size:clamp(21px,3vw,27px);font-weight:700;line-height:1.25;margin-bottom:8px}
+.qhelp{color:var(--mut);font-size:14.5px;margin-bottom:22px}
+.opt{display:block;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:15px 17px;margin-bottom:10px;color:var(--ink);font-size:15.5px;transition:border-color .12s,background .12s}
+.opt:hover{border-color:var(--blu2);background:var(--panel2)}
+.opt.on{border-color:var(--org);background:rgba(245,130,31,.09)}
+.opt .rd{display:block;font-size:12px;color:var(--dim);margin-top:3px}
+.own{margin-top:16px}
+.own .lbl{font-size:12.5px;color:var(--dim);margin-bottom:7px}
+.ownrow{display:flex;gap:8px}
+.own textarea{flex:1;background:var(--bg2);border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:11px 13px;font-family:inherit;font-size:14.5px;min-height:52px;resize:vertical}
+.micbtn{background:var(--panel);border:1px solid var(--line);color:var(--mut);border-radius:10px;padding:0 13px;font-size:12px}
+.micbtn.rec{border-color:var(--red);color:var(--red)}
+.qnav{display:flex;justify-content:space-between;align-items:center;margin-top:22px}
+.qback{background:none;border:none;color:var(--dim);font-size:13.5px;text-decoration:underline}
+/* GATE */
+.gate{max-width:640px;margin:0 auto;padding:44px 22px 90px}
+.tease{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-left:4px solid var(--org);border-radius:13px;padding:20px;margin:18px 0 26px}
+.tease .big{font-family:'Space Grotesk';font-size:26px;font-weight:700;margin:6px 0 4px}
+.tease p{color:var(--mut);font-size:14px}
+.frow{margin-bottom:13px}
+.frow label{display:block;font-size:12.5px;color:var(--mut);margin-bottom:6px}
+.frow input{width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:12px 14px;font-size:15px}
+.frow input:focus{outline:none;border-color:var(--org)}
+.gerr{color:var(--red);font-size:13.5px;margin:8px 0;display:none}
+.gnote{color:var(--dim);font-size:12.5px;margin-top:12px}
+/* REPORT */
+.rephead{position:sticky;top:0;z-index:58;background:rgba(10,21,38,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.rephead .in{max-width:1060px;margin:0 auto;padding:9px 22px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pnav{position:sticky;top:var(--stick1);z-index:56;background:rgba(13,26,47,.95);border-bottom:1px solid var(--line);overflow-x:auto}
+.pnav .in{max-width:1060px;margin:0 auto;padding:8px 22px;display:flex;gap:14px;white-space:nowrap}
+.pnav span{font-family:'IBM Plex Mono';font-size:11px;letter-spacing:.08em;color:var(--dim);cursor:pointer}
+.pnav span:hover{color:var(--org)}
+.report{padding-bottom:70px}
+.mast{padding:40px 0 8px}
+.mast .who{color:var(--mut);font-size:13.5px;margin-bottom:20px}
+.vbig{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+.vnum{font-family:'Space Grotesk';font-size:64px;font-weight:700;line-height:.95;color:var(--org)}
+.vnum .of{display:block;font-family:'IBM Plex Mono';font-size:10.5px;letter-spacing:.12em;color:var(--dim);margin-top:6px}
+.vword{font-size:clamp(24px,3.4vw,34px);font-weight:700;max-width:15ch;line-height:1.12}
+.vlead{color:var(--mut);font-size:15px;max-width:70ch;margin:14px 0 20px}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:10px}
+.strip .cell{padding:13px 14px;border-right:1px solid var(--line);background:var(--bg2)}
+.strip .cell:last-child{border-right:none}
+.strip .cell.you{background:rgba(245,130,31,.1);box-shadow:inset 0 0 0 2px var(--org)}
+.strip .rng{font-family:'IBM Plex Mono';font-size:10.5px;color:var(--dim);letter-spacing:.08em}
+.strip .bn{font-weight:700;font-size:14.5px;margin:3px 0 4px}
+.strip .bm{font-size:12px;color:var(--mut);line-height:1.45}
+.strip .yy{font-family:'IBM Plex Mono';font-size:10px;color:var(--org);letter-spacing:.1em}
+.stripnote{font-size:12.5px;color:var(--dim);margin-bottom:26px}
+@media(max-width:760px){.strip{grid-template-columns:1fr 1fr}}
+.sec{border-top:1px solid var(--line);padding:44px 0 30px}
+.sec .pk{display:flex;align-items:baseline;gap:14px;margin-bottom:6px}
+.sec .pk .pn{font-family:'IBM Plex Mono';font-size:12px;color:var(--org);letter-spacing:.14em}
+.sec h2{font-size:clamp(23px,3vw,30px);margin-bottom:8px}
+.sec .lead{color:var(--mut);font-size:15px;max-width:76ch;margin-bottom:24px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:20px 22px;margin-bottom:18px}
+.box h3{font-size:16.5px;margin-bottom:10px}
+.box.dark{background:var(--bg2)}
+.box.hl{border-left:4px solid var(--org)}
+.box.gl{border-left:4px solid var(--grn)}
+.box.rl{border-left:4px solid var(--red)}
+.box ul{list-style:none}
+.box li{padding-left:20px;position:relative;margin-bottom:9px;font-size:14.5px;color:#D6E1F2}
+.box li:before{content:"";position:absolute;left:2px;top:9px;width:7px;height:7px;border-radius:2px;background:var(--org)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.tiles.six{grid-template-columns:repeat(3,1fr)}
+.tile{background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:14px 15px}
+.tile .tl{font-family:'IBM Plex Mono';font-size:10px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+.tile .tv{font-family:'Space Grotesk';font-size:24px;font-weight:700;margin:5px 0 3px}
+.tile .td{font-size:12px;color:var(--mut);line-height:1.45}
+.tile.gold .tv{color:var(--org)}
+@media(max-width:760px){.tiles,.tiles.six{grid-template-columns:1fr 1fr}}
+.ladder{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:8px}
+.rung{display:grid;grid-template-columns:120px 170px 1fr;gap:14px;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--bg2);font-size:13.5px}
+.rung:last-child{border-bottom:none}
+.rung.you{background:rgba(245,130,31,.1);box-shadow:inset 3px 0 0 var(--org)}
+.rung .rr{font-family:'IBM Plex Mono';font-size:11px;color:var(--dim)}
+.rung .rb{font-weight:700}
+.rung .rw{color:var(--mut)}
+.rung .dist{color:var(--cyn);font-size:12.5px;margin-top:4px}
+@media(max-width:700px){.rung{grid-template-columns:1fr}}
+.arealist{margin-top:6px}
+.area{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:19px 21px;margin-bottom:14px}
+.area .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.area h3{font-size:17.5px}
+.area .sc{font-family:'Space Grotesk';font-size:21px;font-weight:700}
+.area .desc{color:var(--mut);font-size:13.5px;margin:4px 0 10px}
+.abar{position:relative;height:12px;background:var(--bg2);border:1px solid var(--line);border-radius:7px;overflow:hidden;margin:8px 0 6px}
+.abar .band{position:absolute;left:40%;width:30%;top:0;bottom:0;background:rgba(111,162,232,.14)}
+.abar .fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--org),var(--org2));border-radius:7px}
+.anch{display:flex;justify-content:space-between;gap:16px;font-size:12px;color:var(--dim);margin-bottom:12px}
+.arow{display:grid;grid-template-columns:1fr 52px;gap:10px;align-items:center;border-top:1px dashed var(--line);padding:9px 0}
+.arow .aq{font-size:13.5px;color:#CFDAEC}
+.arow .aa{font-size:12.5px;color:var(--dim)}
+.arow .as{font-family:'Space Grotesk';font-weight:700;text-align:right;font-size:16px}
+.readnote{font-size:12.5px;color:var(--dim);margin:0 0 16px}
+.wtag{font-family:'IBM Plex Mono';font-size:10px;letter-spacing:.1em;color:var(--red);border:1px solid rgba(242,109,109,.4);border-radius:5px;padding:2px 7px;margin-left:8px}
+.pill{display:inline-block;font-family:'IBM Plex Mono';font-size:10.5px;letter-spacing:.09em;border-radius:6px;padding:3px 9px;font-weight:600}
+.pill.hi{color:var(--red);border:1px solid rgba(242,109,109,.5);background:rgba(242,109,109,.08)}
+.pill.md{color:var(--amb);border:1px solid rgba(242,184,75,.5);background:rgba(242,184,75,.08)}
+.pill.lo{color:var(--grn);border:1px solid rgba(62,207,142,.5);background:rgba(62,207,142,.08)}
+.work{background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:16px 18px;margin-bottom:14px}
+.work .ln{font-family:'IBM Plex Mono';font-size:12.5px;color:#CFE0F6;padding:5px 0;border-bottom:1px dashed var(--line)}
+.work .ln:last-child{border-bottom:none}
+.work .ln b{color:var(--org)}
+.bignum{font-family:'Space Grotesk';font-size:clamp(30px,4.4vw,44px);font-weight:700;color:var(--org);margin:10px 0 2px}
+.bignum small{display:block;font-family:Inter;font-size:13px;color:var(--mut);font-weight:400;margin-top:4px}
+/* levers */
+.levers{border:1px solid var(--line2);background:linear-gradient(180deg,var(--panel2),var(--panel));border-radius:13px;padding:20px 22px;margin-bottom:18px}
+.levers h3{display:flex;align-items:center;gap:10px}
+.lv{margin:14px 0}
+.lv .lt{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-bottom:6px}
+.lv .lt b{color:var(--ink)}
+.lv input[type=range]{width:100%;accent-color:var(--org)}
+.lvstate{font-size:12.5px;margin-top:10px;color:var(--cyn)}
+.lvstate.chg{color:var(--amb)}
+.lvout{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.lvassump{border-top:1px dashed var(--line2);margin-top:14px;padding-top:12px}
+.lvassump .k{color:var(--amb)}
+/* gap cards */
+.gap{border:1px solid var(--line);border-radius:13px;overflow:hidden;margin-bottom:16px;background:var(--panel)}
+.gap .gh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 18px;background:var(--bg2);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.gap .gh .gt{font-family:'IBM Plex Mono';font-size:11px;letter-spacing:.1em;color:var(--dim)}
+.gap .gq{padding:14px 18px 4px;font-size:16.5px;font-weight:700}
+.gap .cols{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.gap .col{padding:12px 18px 16px}
+.gap .col+.col{border-left:1px solid var(--line)}
+.gap .ch{font-family:'IBM Plex Mono';font-size:10.5px;letter-spacing:.12em;color:var(--cyn);margin-bottom:8px}
+.gap .col+.col .ch{color:var(--org)}
+.gap .fl{font-size:13px;color:#D0DCEF;margin-bottom:8px}
+.gap .fl b{display:block;font-family:'IBM Plex Mono';font-size:10px;letter-spacing:.1em;color:var(--dim);margin-bottom:2px;text-transform:uppercase}
+@media(max-width:720px){.gap .cols{grid-template-columns:1fr}.gap .col+.col{border-left:none;border-top:1px solid var(--line)}}
+.mods{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.mod{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:13px;color:var(--mut)}
+.mod b{display:block;color:var(--ink);font-size:14px;margin-bottom:2px}
+@media(max-width:700px){.mods{grid-template-columns:1fr}}
+/* plan */
+.states{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+@media(max-width:720px){.states{grid-template-columns:1fr}}
+.phase{border:1px solid var(--line);border-radius:13px;padding:19px 21px;margin-bottom:14px;background:var(--panel);border-left:4px solid var(--org)}
+.phase .ph{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.phase .wk{font-family:'IBM Plex Mono';font-size:11px;color:var(--dim);letter-spacing:.1em}
+.phase h3{font-size:17px}
+.phase .own{font-family:'IBM Plex Mono';font-size:10.5px;color:var(--cyn);letter-spacing:.08em;margin:6px 0 8px}
+.phase p{font-size:14px;color:var(--mut)}
+.phase .rec{font-size:13px;color:var(--org);margin-top:8px}
+.phase.dash{border-style:dashed;border-left-style:dashed;opacity:.85}
+.goalbox{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line2);border-radius:13px;padding:20px 22px;margin-bottom:18px}
+.goalbox .gq2{font-family:'Space Grotesk';font-size:21px;font-weight:700;margin:6px 0}
+.chartbox svg{width:100%;height:auto;display:block}
+/* receipts */
+.rcpt{border-left:3px solid var(--line2);padding:10px 0 10px 16px;margin-bottom:10px}
+.rcpt .rq{font-size:13px;color:var(--dim)}
+.rcpt .ra{font-size:15px;font-weight:600;margin:2px 0}
+.rcpt .rr2{font-size:13px;color:var(--mut)}
+.rcpt .tag{font-family:'IBM Plex Mono';font-size:9.5px;letter-spacing:.1em;color:var(--cyn);border:1px solid rgba(95,208,238,.4);border-radius:4px;padding:1px 6px;margin-right:7px}
+.rcpt .tag.ty{color:var(--amb);border-color:rgba(242,184,75,.4)}
+/* glossary */
+.gls{border-top:1px dashed var(--line);padding:12px 0}
+.gls b{display:block;font-size:14.5px;margin-bottom:3px}
+.gls p{font-size:13.5px;color:var(--mut)}
+/* closing */
+.closing{background:linear-gradient(180deg,var(--panel2),var(--bg2));border:1px solid var(--line2);border-radius:15px;padding:28px;margin-top:34px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.ribbon{margin-top:26px;border:1px dashed var(--line2);border-radius:11px;padding:15px 18px;font-size:12.5px;color:var(--dim)}
+.ribbon .rb2{font-family:'IBM Plex Mono';font-size:10px;letter-spacing:.14em;color:var(--amb);margin-bottom:6px}
+.foot{margin-top:22px;color:var(--dim);font-size:12px;text-align:center;padding-bottom:30px}
+.contents{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0 4px}
+.cont{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.cont:hover{border-color:var(--org)}
+.cont .k{font-size:10px}
+.cont b{display:block;font-size:14px;margin-top:3px}
+.cont p{font-size:12px;color:var(--dim);margin-top:2px}
+@media(max-width:760px){.contents{grid-template-columns:1fr 1fr}}
+.notice{background:rgba(95,208,238,.07);border:1px solid rgba(95,208,238,.3);border-radius:10px;padding:12px 16px;font-size:13px;color:var(--mut);margin:16px 0}
+:focus-visible{outline:2px solid var(--cyn);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{
+ .topbar,.rephead,.pnav,.actions,.levers,.qbar,.noprint{display:none!important}
+ body{background:#fff;color:#111}
+ .box,.area,.gap,.tile,.phase,.strip .cell,.rung,.work,.goalbox,.closing,.mod,.hand{background:#fff;border-color:#bbb;color:#111}
+ .vnum,.bignum{color:#c05e0a}
+ .sec{border-color:#ccc}
+}
+</style>
+</head>
+<body>
+<div class="topbar" id="topbar"><div class="in">
+  <a class="brand" role="button" tabindex="0" style="cursor:pointer" onclick="goHome()" onkeydown="if(event.key==='Enter')goHome()">
+    <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 14 L20 6 L32 14 L32 18 L20 10 L8 18 Z" fill="#3D6CC0"/><path d="M8 22 L20 14 L32 22 L32 26 L20 18 L8 26 Z" fill="#F5821F"/><path d="M8 30 L20 22 L32 30 L32 34 L20 26 L8 34 Z" fill="#3D6CC0"/></svg>
+    <span><span class="nm">S3M <span style="color:var(--blu2)">Security</span></span><br><span class="tg">Easy Way to Connect</span></span>
+  </a>
+  <div class="curwrap noprint">
+    <button class="curbtn on" data-cur="usd" onclick="setCur('usd')">US$ dollars</button>
+    <button class="curbtn" data-cur="gbp" onclick="setCur('gbp')">£ pounds</button>
+    <button class="curbtn" data-cur="eur" onclick="setCur('eur')">€ euros</button>
+    <button class="btn sm" id="startTop" onclick="startDefault()">Start the check</button>
+  </div>
+</div></div>
+
+<!-- ============ HOME ============ -->
+<div class="scr on" id="scr-home">
+  <div class="hero"><div class="wrap"><div class="grid">
+    <div>
+      <span class="k">The Access Stack Check · Free · About 4 minutes</span>
+      <h1>How many consoles does it take to run <em>one</em> network?</h1>
+      <p class="sub">Answer 14 quick questions about how <span class="rot" id="rotword">wired access</span> is controlled today. The check scores your access stack across four areas, prices the running cost in your own figures, and maps every gap to the part of the S3M platform accountable for closing it.</p>
+      <div class="ctas">
+        <button class="btn" onclick="startDefault()">Start the check</button>
+      </div>
+      <p class="tiny">No sales pressure. No install. Nothing is guessed: every money figure in the report is computed from numbers you give it, with the arithmetic printed.</p>
+    </div>
+    <div>
+      <div class="herosvgbox"><div id="herosvg"></div>
+      <div class="herocap"><span>Tap a connection type to move it on or off the platform.</span><span class="mono" style="letter-spacing:.08em">AN ILLUSTRATION, NOT YOUR NUMBERS</span></div></div>
+    </div>
+  </div></div></div>
+
+  <div class="wrap">
+    <div class="whatis"><b>What the Access Stack Check is, in one line.</b> S3M replaces the separate products behind wired and wireless login, endpoint checks, guest WiFi, remote access and cellular devices with one policy engine. This check scores how those five connection types are controlled today, prices the time your team spends holding it together, and names the S3M module accountable for each gap. It is a free check, not an install, and it commits you to nothing. <span style="color:var(--dim)">What it is not: a security scan, a penetration test, or a quote. Nothing here touches your network.</span></div>
+
+    <span class="k b" id="lanepick">Two versions · pick the seat you sit in</span>
+    <div class="lanes">
+      <div class="lane" onclick="startLane('ent')" role="button" tabindex="0" onkeydown="if(event.key==='Enter')startLane('ent')">
+        <span class="k">Lane 1</span>
+        <h3>I run an enterprise network</h3>
+        <p>Heads of IT, security leads, network and infrastructure teams. Scores your own access stack: how many vendors, what you can see, what you can enforce, and what you could prove to an auditor.</p>
+        <div class="go">Start this version →</div>
+      </div>
+      <div class="lane" onclick="startLane('mssp')" role="button" tabindex="0" onkeydown="if(event.key==='Enter')startLane('mssp')">
+        <span class="k c">Lane 2</span>
+        <h3>I run an MSSP or IT services firm</h3>
+        <p>Managed service providers and resellers. Scores the stack you deliver managed access with: how many products per client, whether one console covers every client, and what each deployment costs you.</p>
+        <div class="go">Start this version →</div>
+      </div>
+    </div>
+
+    <span class="k b">What the report hands you</span>
+    <div class="hands">
+      <div class="hand"><span class="k c">The verdict</span><p>Four areas scored 1 to 10 from your taps, with the scale stated and your place marked on it.</p></div>
+      <div class="hand"><span class="k c">The cost</span><p>What the current stack costs a year, from your own figures, with the sum printed and live levers to test it.</p></div>
+      <div class="hand"><span class="k c">The fix map</span><p>Every gap matched to the S3M module accountable for it. No prices, no packages.</p></div>
+      <div class="hand"><span class="k c">The receipts</span><p>Where every answer went. Nothing you tell it is decorative, and nothing is invented.</p></div>
+    </div>
+    <div class="notbox"><b>Honest by design.</b> The check never invents money: if you do not give it a figure, the report says so instead of guessing. Scores come only from tapped answers. Typed answers are quoted word for word and never scored. S3M prices appear nowhere in it.</div>
+  </div>
+</div>
+
+<!-- ============ QUESTIONS ============ -->
+<div class="scr" id="scr-q">
+  <div class="qbar"><div class="in"><span class="mono" id="qcount">Question 1 of 14</span><span class="sect" id="qsect"></span></div><div class="qtrack"><div class="qfill" id="qfill"></div></div></div>
+  <div class="qscreen" id="qscreen"></div>
+</div>
+
+<!-- ============ GATE ============ -->
+<div class="scr" id="scr-gate">
+  <div class="gate">
+    <span class="k">One step left</span>
+    <h2 style="font-size:26px;margin:8px 0 6px">Your report is built. Tell us where to file it.</h2>
+    <p style="color:var(--mut);font-size:14.5px">The full report opens on the next screen either way: the diagnosis, the cost in your own figures, the fix map and the 90 day plan.</p>
+    <div class="tease" id="teasebox"></div>
+    <div class="frow"><label for="g-fn">First name</label><input id="g-fn" autocomplete="given-name"></div>
+    <div class="frow"><label for="g-ln">Surname</label><input id="g-ln" autocomplete="family-name"></div>
+    <div class="frow"><label for="g-em">Work email</label><input id="g-em" type="email" autocomplete="email"></div>
+    <div class="frow"><label for="g-co">Company</label><input id="g-co" autocomplete="organization"></div>
+    <div class="gerr" id="gerr"></div>
+    <button class="btn" style="width:100%;justify-content:center;margin-top:6px" onclick="unlock()">Open my report</button>
+    <p class="gnote">All four fields are needed so the report can be prepared in your name and sent on if delivery is switched on. <span id="gate-live-note">In this preview, nothing is emailed anywhere.</span></p>
+    <p class="gnote"><span role="button" tabindex="0" style="color:var(--cyn);text-decoration:underline;cursor:pointer" onclick="backToLastQ()" onkeydown="if(event.key==='Enter')backToLastQ()">← Back to the last question</span></p>
+  </div>
+</div>
+
+<!-- ============ REPORT ============ -->
+<div class="scr" id="scr-rep">
+  <div class="rephead"><div class="in">
+    <span class="mono" style="font-size:11px;letter-spacing:.12em;color:var(--dim)" id="repcrumb">THE ACCESS STACK CHECK</span>
+    <div style="display:flex;gap:8px" class="noprint">
+      <button class="btn sm alt" onclick="window.print()">Print</button>
+      <button class="btn sm" onclick="downloadReport()">Download this report</button>
+    </div>
+  </div></div>
+  <div class="pnav" id="pnav"><div class="in"></div></div>
+  <div class="wrap report" id="repbody"></div>
+</div>
+<script>
+/* ================= DATA ================= */
+var CURS={usd:{s:"$"},gbp:{s:"\u00A3"},eur:{s:"\u20AC"}};
+var S={cur:"usd",lane:null,i:0,ans:{},typed:{},gate:{},live:false,liveEmail:false};
+
+var BANDS=[
+ {r:"under 4",n:"Five consoles deep"},
+ {r:"4 to 6",n:"Stitched together"},
+ {r:"6 to 8",n:"Nearly unified"},
+ {r:"8 or above",n:"One platform"}
+];
+
+var MODULES={
+ conn:{n:"ConnGuard NAC",d:"The core policy engine. Network access control across wired, wireless and VPN, from one place."},
+ end:{n:"EndGuard",d:"Endpoint visibility and posture checks, enforced by the same policy engine."},
+ spot:{n:"Spotgate",d:"Guest WiFi onboarding with identity aware segmentation and full logging."},
+ apn:{n:"APNZone",d:"Private APN security for cellular, SIM based and field devices. An industry first."},
+ sra:{n:"Secure Remote Access",d:"Native encrypted remote access, fully auditable, no third party VPN."},
+ sami:{n:"SAMI",d:"Plain language answers from your access telemetry. Ask it who connected, get a sentence back."},
+ edge:{n:"EdgeBoX",d:"The multi tenant appliance built for MSSPs: every client, one console."},
+ city:{n:"CityGate",d:"Carrier scale authentication for city wide and large venue WiFi."}
+};
+
+var LANES={
+/* ---------- ENTERPRISE LANE ---------- */
+ent:{
+ title:"The Access Stack Check",
+ seatLabel:"Enterprise network seat",
+ what:"S3M replaces the separate products behind wired and wireless login, endpoint checks, guest WiFi, remote access and cellular devices with one policy engine. This check scores how those five connection types are controlled in your organisation today, prices the time spent holding the current stack together in your own figures, and names the S3M module accountable for closing each gap. It is a free check, not an install, and it commits you to nothing.",
+ whatShort:"A free four minute check that scores how your five connection types are controlled today and prices the running cost from your own figures.",
+ areas:[
+  {id:"sprawl",nm:"Sprawl",desc:"How many separate products and consoles it takes to control access.",a1:"a vendor per problem, five consoles, and a policy that lives in whichever one is open",a10:"one platform, one policy engine, and a change made once applies everywhere"},
+  {id:"vis",nm:"Visibility",desc:"Whether you can see everything that connects, including the devices nobody onboarded.",a1:"a device joins the network and nobody knows until something breaks",a10:"every device is seen live, with an owner, a posture and a policy attached"},
+  {id:"enf",nm:"Enforcement",desc:"What actually happens when policy meets a device, and how fast a rule rolls out.",a1:"blocking is manual, changes are a project, and risky devices wait for an audit",a10:"policy is enforced automatically the moment a device connects, everywhere at once"},
+  {id:"proof",nm:"Proof",desc:"Whether you could show an auditor, or a client, who accessed what.",a1:"the evidence is scattered across tools and the answer takes weeks",a10:"one report from one system answers the question the same day"}
+ ],
+ bandsMean:[
+  "Access control is a stack of separate products, and the real picture lives in whichever console someone happens to have open.",
+  "It works, until an integration breaks, and in most stacks one does every quarter.",
+  "Most of it answers to one policy, with a few seams someone still checks by hand.",
+  "One policy engine, every connection type, one place to look and one place to enforce."
+ ],
+ bandsWho:[
+  "Teams that bought a vendor per problem, one budget cycle at a time, and inherited the pile.",
+  "Teams that integrated it well once and have been patching the joins ever since.",
+  "Teams mid consolidation, usually with guest or cellular still sitting outside the platform.",
+  "Teams already running access as one platform, often after a migration forced the question."
+ ],
+ goalQ:"What is the one outcome you most want from network access in the next twelve months?",
+ goals:[
+  {t:"Cut the number of tools and contracts behind access",area:"sprawl"},
+  {t:"See every device on the network, including the ones nobody onboarded",area:"vis"},
+  {t:"Pass the next audit without a scramble",area:"proof"},
+  {t:"Bring cellular and field devices under real control",area:"vis"}
+ ],
+ questions:[
+  {id:"seat",kind:"route",q:"Which seat best describes you?",help:"This sets the lens the report is written for. It changes the language, never the scoring.",
+   opts:[{t:"Head of IT or IT director"},{t:"CISO or security lead"},{t:"Network or infrastructure engineer"},{t:"Operations, risk or compliance"}],
+   route:"Set the lens this report is written for. It changes the language, not the scoring rules."},
+  {id:"stack",kind:"route",q:"What sits at the centre of network access today?",help:"Pick the closest. This shapes what the fix map can honestly promise about migration.",
+   opts:[{t:"Cisco ISE"},{t:"Forescout"},{t:"Aruba ClearPass or FortiNAC"},{t:"A cloud only NAC"},{t:"Homegrown: switch configs, scripts and spreadsheets"},{t:"Nothing central"}],
+   route:"Shapes what Part 4 can promise about migration. It changes the language, not the scores."},
+  {id:"q_vendors",kind:"score",area:"sprawl",q:"Across wired and wireless login, endpoint checks, guest WiFi, remote access and cellular, how many separate vendors are involved?",help:"Count products, not features. A suite from one vendor counts once.",
+   opts:[{t:"One platform covers all of it",s:9.5},{t:"Two or three, and they mostly talk to each other",s:6.5},{t:"Four or five, each with its own console",s:3.5},{t:"Honestly, nobody has counted",s:2.0}],
+   hurt:"Every extra vendor is a contract, a console, a renewal and an integration that can break. The stack you cannot count is the stack nobody fully runs.",
+   fix:{mods:["conn"],work:"Consolidate the five connection types onto one policy engine, module by module.",closes:"A vendor you retire is a console nobody has to check and an integration that can no longer break.",good:"One platform, and the answer to how many vendors is a number everyone knows: one."}},
+  {id:"q_policy",kind:"score",area:"sprawl",q:"When an access policy has to change, how many places does someone update it?",help:"Think of the last real change: a new device class blocked, a VLAN rule, a posture requirement.",
+   opts:[{t:"One place, and it applies everywhere",s:9.5},{t:"A couple of places, and they usually stay in step",s:6.5},{t:"Every console separately, by hand",s:3.0},{t:"The consoles disagree, and we are not sure which is right",s:1.5}],
+   hurt:"A policy maintained in five places is five chances to miss one. The console that did not get the update is the one the next incident walks through.",
+   fix:{mods:["conn"],work:"Move policy into one enforcement layer that pushes to every connection type.",closes:"A change made once and applied everywhere cannot drift, because there is nothing left to drift from.",good:"One rule change, made in one console, live across wired, wireless, remote and cellular the same day."}},
+  {id:"q_seen",kind:"score",area:"vis",q:"If an unknown device connected to your network right now, how would you find out?",help:"Not in theory. What would actually happen this afternoon.",
+   opts:[{t:"We would see it live, with what it is and who owns it",s:9.5},{t:"We would find it in the logs, later",s:6.0},{t:"Only if it happens to be a managed corporate device",s:4.0},{t:"We would not find out",s:1.5}],
+   hurt:"A device you cannot see is a device you cannot judge. Everything downstream, enforcement, audit, incident response, inherits that blindness.",
+   fix:{mods:["end","sami"],work:"Continuous endpoint visibility with posture, plus plain language answers from the telemetry.",closes:"You cannot enforce a policy on a device you have not seen. Seeing it live is the input everything else needs.",good:"Every connecting device appears in one view within seconds, named, owned and posture checked."}},
+  {id:"q_cell",kind:"score",area:"vis",q:"How are cellular and field devices controlled: SIM routers, vehicles, handhelds, IoT?",help:"The devices that connect over mobile networks rather than your WiFi.",
+   opts:[{t:"Same policy engine as everything else",s:9.5},{t:"Carrier settings, and a degree of trust",s:4.0},{t:"Nobody really owns them",s:2.0},{t:"We have no cellular or field devices",na:true}],
+   hurt:"Cellular devices sit outside every traditional NAC. They are the connection type most stacks simply do not score, which is exactly why they are worth scoring.",
+   fix:{mods:["apn"],work:"Bring cellular under the same policy engine with a private APN: identity bound SIMs, not carrier defaults.",closes:"A field device on a private APN answers to your policy, not to whatever the carrier shipped.",good:"Every SIM based device is identity bound, segmented and visible in the same console as the rest."},
+   route:"Answered as not applicable: nothing in this report scores your cellular estate."},
+  {id:"q_rogue",kind:"score",area:"enf",q:"When a device that should not be there is found, what actually happens?",help:"The honest version, not the policy document version.",
+   opts:[{t:"It is quarantined automatically by policy",s:9.5},{t:"Someone gets an alert and deals with it",s:6.0},{t:"We block it by hand, when somebody notices",s:3.5},{t:"It usually stays until an audit or an incident finds it",s:1.5}],
+   hurt:"Manual blocking runs at the speed of whoever noticed. Automatic enforcement runs at the speed of the connection, and the gap between the two is where incidents live.",
+   fix:{mods:["conn","end"],work:"Policy driven quarantine at the point of connection, informed by live posture.",closes:"A rule that fires by itself removes the dependence on somebody noticing in time.",good:"A device that fails policy never gets past the port, and the team reads about it rather than racing it."}},
+  {id:"q_change",kind:"score",area:"enf",q:"Rolling out one new access rule across every site would take…",help:"Every site, every connection type, actually enforced.",
+   opts:[{t:"The same day, from one console",s:9.5},{t:"Within the week",s:6.5},{t:"A project, coordinated across systems",s:3.5},{t:"We avoid changes, it is too risky",s:2.0}],
+   hurt:"When change is a project, change stops happening. The stack freezes at the shape of its last big rollout while the network keeps moving.",
+   fix:{mods:["conn"],work:"One enforcement layer, so a rule is written once and pushed everywhere.",closes:"The cost of a change falls to minutes, which is what makes keeping policy current realistic.",good:"A new rule is live across every site the same afternoon, and nobody scheduled a project for it."}},
+  {id:"q_audit",kind:"score",area:"proof",q:"If an auditor asked who accessed what last quarter, could you produce it?",help:"Auditor, regulator, insurer or a large client running due diligence. Same question.",
+   opts:[{t:"One report, from one system",s:9.5},{t:"Yes, stitched together from several tools",s:5.5},{t:"Partially, with gaps we would have to explain",s:3.5},{t:"No",s:1.5}],
+   hurt:"Evidence stitched from five tools is evidence with seams, and seams are what auditors pull at. The stitching time is also real work, every single time.",
+   fix:{mods:["conn","sami"],work:"One system of record for access, with plain language answers on demand.",closes:"When every connection type reports to one engine, the audit answer is a query, not a project.",good:"The question who accessed what is answered in minutes, from one place, in plain language."}},
+  {id:"q_evtime",kind:"score",area:"proof",q:"The last time access evidence was needed, how long did pulling it together take?",help:"An audit, a security questionnaire, a cyber insurance renewal, an incident review.",
+   opts:[{t:"Hours, mostly automated",s:9.5},{t:"A few days",s:6.0},{t:"Weeks, and it pulled several people in",s:3.0},{t:"We could not fully answer it",s:1.5}],
+   hurt:"Every request costs the same scramble again, because the work of stitching evidence is never banked. And the requests are getting more frequent, not less.",
+   fix:{mods:["sami","conn"],work:"Evidence that assembles itself, because it was never scattered in the first place.",closes:"The scramble exists because the data lives in five places. Put it in one and the scramble goes with it.",good:"The next questionnaire is answered from one console in an afternoon, by one person."}},
+  {id:"z_hours",kind:"size",q:"Across your team, how many people hours a week go on operating these access tools: consoles, tickets, patching, stitching integrations?",help:"The whole team combined, in a normal week. A band is fine.",
+   opts:[{t:"Under 5 hours",v:3,rd:"read as 3 hours a week"},{t:"5 to 15 hours",v:10,rd:"read as the midpoint, 10 hours a week"},{t:"15 to 30 hours",v:22,rd:"read as the midpoint, 22 hours a week"},{t:"More than 30 hours",v:38,rd:"read as 38 hours a week"}]},
+  {id:"z_rate",kind:"size",money:true,q:"Roughly what does an hour of that time cost you, all in?",help:"Salary plus everything around it. Pick the nearest band in your own currency: the toggle at the top changes the symbol, never the amount.",
+   opts:[{t:"Around {C}40 an hour",v:40,rd:"read as {C}40 an hour"},{t:"Around {C}65 an hour",v:65,rd:"read as {C}65 an hour"},{t:"Around {C}85 an hour",v:85,rd:"read as {C}85 an hour"},{t:"{C}110 an hour or more",v:120,rd:"read as {C}120 an hour"}]},
+  {id:"z_spend",kind:"size",money:true,q:"Combined, roughly what do the access tool contracts cost a year?",help:"Licences, subscriptions and support across the stack. This is never turned into a savings claim: Part 2 explains why.",
+   opts:[{t:"Under {C}50,000",v:1,rd:"noted as a band, never converted"},{t:"{C}50,000 to {C}150,000",v:2,rd:"noted as a band, never converted"},{t:"{C}150,000 to {C}500,000",v:3,rd:"noted as a band, never converted"},{t:"More than {C}500,000",v:4,rd:"noted as a band, never converted"},{t:"Prefer not to say",v:0,rd:"respected: the report will not estimate it"}]},
+  {id:"goal",kind:"goal"}
+ ],
+ moves:{
+  sprawl:{title:"Retire the extra consoles",mods:["conn"],line:"Move the first connection type onto the platform and switch its old console off, so the count visibly drops."},
+  vis:{title:"See everything that connects",mods:["end","apn","sami"],line:"Put live visibility in front of enforcement, because you cannot control a device you have not seen."},
+  enf:{title:"Make enforcement automatic",mods:["conn","end"],line:"Turn the manual blocks into policy that fires at the point of connection."},
+  proof:{title:"Make the evidence produce itself",mods:["conn","sami"],line:"One system of record, so the next audit answer is a query rather than a project."}
+ },
+ costIntro:"What the current stack costs to operate over a year while nothing changes. Every figure is computed from numbers you gave, the sum is printed in full, and nothing here is an S3M price.",
+ firstMoveNote:"One contained piece of work, with a before and after measured against the Part 2 figures, so the approach proves itself on your own numbers before anything bigger is committed."
+},
+/* ---------- MSSP LANE ---------- */
+mssp:{
+ title:"The Managed Access Check",
+ seatLabel:"MSSP and services seat",
+ what:"S3M is built MSSP first: one multi tenant platform behind the managed access service, instead of a stack of resold products stitched per client. This check scores the stack you deliver with today, prices what each deployment costs you in your own figures, and names the S3M module accountable for each gap. It is a free check, not an install, and it commits you to nothing.",
+ whatShort:"A free four minute check that scores the stack behind your managed access service and prices your deployment cost from your own figures.",
+ areas:[
+  {id:"stack",nm:"Stack",desc:"How many vendor products it takes to deliver managed access for one client.",a1:"a different pile of resold products per client, none of it yours",a10:"one platform you control, delivered the same way to every client"},
+  {id:"ten",nm:"Tenancy",desc:"Whether one console covers every client, or every client is its own island.",a1:"each client is a separate install only its builder understands",a10:"every client visible and managed from one multi tenant console"},
+  {id:"mar",nm:"Margin",desc:"How much engineering time and resold licence cost each client eats.",a1:"senior engineers burned on every deployment, margin handed to other vendors",a10:"templated deployments in days, with the platform cost under your control"},
+  {id:"reach",nm:"Reach",desc:"Which deals you can say yes to: on premises, regulated, cellular, all of it.",a1:"the deployment model decides which prospects you are allowed to win",a10:"on premises, cloud or hybrid, whichever the client demands, same platform"}
+ ],
+ bandsMean:[
+  "The service is a stack of other vendors' products, assembled differently per client.",
+  "It delivers, but every client adds weight and one integration breaking means one client down.",
+  "Mostly standardised, with a few clients still on their own island.",
+  "One multi tenant platform behind every client, and deployments that repeat instead of restart."
+ ],
+ bandsWho:[
+  "MSSPs that grew deal by deal and inherited a different stack per client.",
+  "MSSPs with a standard stack on paper and exceptions in production.",
+  "MSSPs mid standardisation, usually with the oldest clients still to migrate.",
+  "MSSPs running access as a product line, not a series of projects."
+ ],
+ goalQ:"What is the one outcome you most want from the managed access line in the next twelve months?",
+ goals:[
+  {t:"Grow the margin on every client",area:"mar"},
+  {t:"Standardise every client onto one stack",area:"stack"},
+  {t:"Win the on premises and regulated deals we currently pass on",area:"reach"},
+  {t:"Run every client from one console",area:"ten"}
+ ],
+ questions:[
+  {id:"seat",kind:"route",q:"Which seat best describes you?",help:"This sets the lens the report is written for. It changes the language, never the scoring.",
+   opts:[{t:"Owner or managing director"},{t:"Technical director or head of engineering"},{t:"Service delivery lead"},{t:"Sales or commercial lead"}],
+   route:"Set the lens this report is written for. It changes the language, not the scoring rules."},
+  {id:"stackq",kind:"route",q:"What does the managed access service run on today?",help:"Pick the closest. This shapes what the fix map can honestly promise about migration.",
+   opts:[{t:"Mostly one vendor's products, resold"},{t:"A mix of two or three vendors"},{t:"Whatever each client already had"},{t:"We do not offer managed access yet, but want to"}],
+   route:"Shapes what Part 4 can promise about the migration path. It changes the language, not the scores."},
+  {id:"q_prod",kind:"score",area:"stack",q:"How many separate products does delivering managed access for one typical client involve?",help:"NAC, endpoint, guest, remote access, plus whatever glues them together.",
+   opts:[{t:"One platform covers it",s:9.5},{t:"Two or three products, integrated once",s:6.0},{t:"Four or more, stitched per client",s:3.0},{t:"A different stack per client",s:1.5}],
+   hurt:"Every product in the delivery stack is a skill your engineers must hold, a licence you resell at someone else's margin, and a joint that can fail on a client's network.",
+   fix:{mods:["edge","conn"],work:"One platform behind the service, deployed the same way for every client.",closes:"A single stack turns every deployment into a repeat of the last one instead of a new project.",good:"One product list, one runbook, and a new engineer productive on every client in their first month."}},
+  {id:"q_vendor",kind:"score",area:"stack",q:"When one of those vendors changes licensing or kills a product, what happens to your service?",help:"It has happened to most MSSPs at least once in the last three years.",
+   opts:[{t:"Little: we control the platform we deliver on",s:9.0},{t:"We absorb the cost and carry on",s:5.5},{t:"We re architect around it",s:3.0},{t:"It has forced us to migrate clients before",s:1.5}],
+   hurt:"A service built on someone else's roadmap can be repriced or retired from under you, and the client contract you signed does not care.",
+   fix:{mods:["edge"],work:"Move the service onto a platform with an MSSP native model, not a resale afterthought.",closes:"A platform built for MSSPs treats you as the customer, so the roadmap risk stops being yours alone.",good:"A vendor announcement is news, not a migration plan."}},
+  {id:"q_console",kind:"score",area:"ten",q:"Can your engineers see and manage every client from one place?",help:"The 2am test: an alert fires, which screen does the on call engineer open?",
+   opts:[{t:"One multi tenant console, every client",s:9.5},{t:"One product, but a separate instance per client",s:5.5},{t:"Different consoles for different clients",s:3.0},{t:"Whoever set that client up knows",s:1.5}],
+   hurt:"Per client islands mean per client knowledge, and per client knowledge walks out the door with the engineer who holds it.",
+   fix:{mods:["edge","sami"],work:"One multi tenant console across the client base, with plain language answers from any tenant.",closes:"When every client is one tab in the same console, the 2am answer is the same for all of them.",good:"Any engineer, any client, one console, and no client that only one person understands."}},
+  {id:"q_onboard",kind:"score",area:"ten",q:"Onboarding client number twenty looks like…",help:"Compared with client number three.",
+   opts:[{t:"A template: repeat, in days",s:9.5},{t:"Repeatable, but with real manual work",s:6.0},{t:"Each one is its own project",s:3.0},{t:"We limit client numbers because of it",s:1.5}],
+   hurt:"If onboarding does not get cheaper with scale, growth adds cost at the same rate it adds revenue, and the service cannot compound.",
+   fix:{mods:["edge","conn"],work:"Tenant templates: a new client is a copy of a known good pattern, not a fresh build.",closes:"The twentieth deployment should be the cheapest, and templating is what makes it so.",good:"A new client is live in days, from a template, without pulling a senior engineer off anything."}},
+  {id:"q_hours",kind:"score",area:"mar",q:"How much senior engineer time does one client deployment eat?",help:"Design, install, integration, tuning, until it is genuinely handed to support.",
+   opts:[{t:"Days",s:9.0},{t:"A couple of weeks",s:6.0},{t:"A month or more",s:3.0},{t:"It never fully ends",s:1.5}],
+   hurt:"Senior engineer weeks are the most expensive thing you sell, and every deployment that eats them is margin spent before the contract earns a penny.",
+   fix:{mods:["edge","conn"],work:"Modular deployment: first module live in days, the rest added at the client's pace.",closes:"Deployment time is the cost you control most directly, and the platform is what sets it.",good:"A standard deployment measured in engineer days, on a runbook, not a heroic effort."}},
+  {id:"q_licence",kind:"score",area:"mar",q:"What share of a typical contract's value goes on third party licences you resell?",help:"The money that leaves the moment it arrives.",
+   opts:[{t:"Under 10 percent",s:9.0},{t:"10 to 25 percent",s:6.5},{t:"25 to 50 percent",s:3.5},{t:"More than half",s:1.5}],
+   hurt:"Every point of licence passthrough is margin your service earns for somebody else, and it compounds across the whole client base every year.",
+   fix:{mods:["edge"],work:"An MSSP commercial model priced for delivery through partners, not around them.",closes:"When the platform is priced for MSSPs, the licence line stops being the biggest tax on the deal.",good:"The licence share of a contract is a number you chose, not one you inherited."}},
+  {id:"q_onprem",kind:"score",area:"reach",q:"A regulated prospect insists on an on premises deployment. What do you do?",help:"Bank, hospital, municipality, defence supplier: the deals with budgets attached.",
+   opts:[{t:"Deploy on premises, same platform",s:9.5},{t:"We keep a different product for those cases",s:5.0},{t:"We partner it out",s:3.5},{t:"We decline them",s:1.5}],
+   hurt:"The regulated deals are the biggest and stickiest in the market, and a cloud only stack rules you out of them before the first meeting.",
+   fix:{mods:["conn","edge"],work:"Hybrid by design: on premises, cloud or MSSP hosted, the client chooses, the platform is the same.",closes:"When deployment model stops being a constraint, the pipeline stops being filtered by it.",good:"The answer to where does it run is wherever you need it, and the regulated deals stay on the table."}},
+  {id:"q_cellm",kind:"score",area:"reach",q:"When a prospect has cellular or field devices, fleets, IoT, OT sites, what happens?",help:"The connection type most access stacks cannot touch.",
+   opts:[{t:"We cover it as part of the service",s:9.5},{t:"We scope around it",s:4.5},{t:"We lose those deals",s:2.0},{t:"It has never come up",na:true}],
+   hurt:"Cellular estates are growing in exactly the industries that pay for managed security, and almost no MSSP can serve them, which cuts both ways.",
+   fix:{mods:["apn"],work:"Add private APN security to the service line: identity bound cellular under the same platform.",closes:"A capability almost no competitor carries is a reason to be shortlisted, not just a gap closed.",good:"Fleet, IoT and field device estates become deals you lead on rather than scope around."},
+   route:"Answered as never come up: nothing in this report scores a cellular service line."},
+  {id:"z_dephrs",kind:"size",q:"Engineer hours in one typical client deployment, all in?",help:"A band is fine. Design to handover.",
+   opts:[{t:"Under 40 hours",v:25,rd:"read as 25 hours"},{t:"40 to 100 hours",v:70,rd:"read as the midpoint, 70 hours"},{t:"100 to 250 hours",v:175,rd:"read as the midpoint, 175 hours"},{t:"More than 250 hours",v:300,rd:"read as 300 hours"}]},
+  {id:"z_rate",kind:"size",money:true,q:"Roughly what does an hour of that engineering time cost you, all in?",help:"Salary plus everything around it. Pick the nearest band in your own currency: the toggle changes the symbol, never the amount.",
+   opts:[{t:"Around {C}45 an hour",v:45,rd:"read as {C}45 an hour"},{t:"Around {C}70 an hour",v:70,rd:"read as {C}70 an hour"},{t:"Around {C}95 an hour",v:95,rd:"read as {C}95 an hour"},{t:"{C}120 an hour or more",v:130,rd:"read as {C}130 an hour"}]},
+  {id:"z_clients",kind:"size",q:"How many new managed access clients land in a typical year?",help:"New deployments, not the existing base.",
+   opts:[{t:"1 to 3",v:2,rd:"read as 2 a year"},{t:"4 to 8",v:6,rd:"read as the midpoint, 6 a year"},{t:"9 to 15",v:12,rd:"read as the midpoint, 12 a year"},{t:"More than 15",v:18,rd:"read as 18 a year"}]},
+  {id:"z_lost",kind:"size",q:"In the last year, how many deals went away because the deployment model did not fit: on premises demanded, cellular needed, or scale you could not template?",help:"An honest count. This is never turned into money.",
+   opts:[{t:"None that we know of",v:0,rd:"read as 0"},{t:"One or two",v:2,rd:"read as 2"},{t:"Three to six",v:4,rd:"read as the midpoint, 4"},{t:"More than six, or we stopped counting",v:8,rd:"read as 8"}]},
+  {id:"goal",kind:"goal"}
+ ],
+ moves:{
+  stack:{title:"Standardise onto one stack",mods:["edge","conn"],line:"Put the next new client on the platform, so the standard exists in production, not on a slide."},
+  ten:{title:"Collapse the client islands",mods:["edge","sami"],line:"One multi tenant console first, because everything else about the service gets cheaper behind it."},
+  mar:{title:"Take the cost per deployment down",mods:["edge","conn"],line:"Template the deployment and reclaim the senior engineer weeks each client currently eats."},
+  reach:{title:"Open the deals you pass on",mods:["conn","apn"],line:"Add on premises and cellular to what the service can say yes to, and stop filtering the pipeline by deployment model."}
+ },
+ costIntro:"What deploying clients on the current stack costs over a year while nothing changes. Every figure is computed from numbers you gave, the sum is printed in full, and nothing here is an S3M price.",
+ firstMoveNote:"One contained piece of work, measured against the Part 2 figures on a single client, so the approach proves itself before the base is touched."
+}
+};
+/* ================= HELPERS ================= */
+function sym(){return CURS[S.cur].s}
+function tok(s){return String(s).split("{C}").join(sym())}
+function fmt(n){n=Math.round(n);return sym()+n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,",")}
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function el(id){return document.getElementById(id)}
+function lane(){return LANES[S.lane]}
+function areaOf(id){var A=lane().areas;for(var i=0;i<A.length;i++)if(A[i].id===id)return A[i];return null}
+function modNames(ids){return ids.map(function(m){return MODULES[m].n}).join(" + ")}
+function bandIdx(sc){return sc>=8?3:(sc>=6?2:(sc>=4?1:0))}
+function show(id){["scr-home","scr-q","scr-gate","scr-rep"].forEach(function(s){el(s).classList.toggle("on",s===id)});window.scrollTo(0,0);measureSticky()}
+function measureSticky(){try{var t=el("topbar");if(t&&t.offsetHeight)document.documentElement.style.setProperty("--stick1",t.offsetHeight+"px")}catch(e){}}
+
+/* ---------- scoring ---------- */
+function scoredAnswers(){
+ var out=[];lane().questions.forEach(function(q){
+  if(q.kind!=="score")return;var a=S.ans[q.id];if(a==null)return;var o=q.opts[a];if(!o||o.na)return;
+  out.push({q:q,opt:o,s:o.s,area:q.area,typed:S.typed[q.id]||""});
+ });return out;
+}
+function areaScores(){
+ var res={},A=lane().areas;
+ A.forEach(function(ar){
+  var rows=scoredAnswers().filter(function(r){return r.area===ar.id});
+  var sc=null;if(rows.length){var t=0;rows.forEach(function(r){t+=r.s});sc=t/rows.length}
+  res[ar.id]={id:ar.id,nm:ar.nm,score:sc,rows:rows,approx:rows.length===1};
+ });
+ /* an area with no scored rows borrows the average of the others, marked as an estimate */
+ var vals=A.map(function(a){return res[a.id].score}).filter(function(v){return v!=null});
+ var avg=vals.length?vals.reduce(function(a,b){return a+b},0)/vals.length:5;
+ A.forEach(function(a){if(res[a.id].score==null){res[a.id].score=avg;res[a.id].est=true}});
+ return res;
+}
+function weakest(){var as=areaScores(),w=null;lane().areas.forEach(function(a){var x=as[a.id];if(!w||x.score<w.score)w=x});return w}
+function readiness(){var as=areaScores(),t=0,n=0;lane().areas.forEach(function(a){t+=as[a.id].score;n++});return Math.round(t/n*10)}
+function gaps(){return scoredAnswers().filter(function(r){return r.s<6.5}).sort(function(a,b){return a.s-b.s})}
+function sev(s){return s<4?"High":"Medium"}
+function worstAnswerPerArea(){var m={};scoredAnswers().forEach(function(r){if(m[r.area]==null||r.s<m[r.area])m[r.area]=r.s});return m}
+function goalPick(){var g=S.ans.goal;if(g==null||g<0)return null;return lane().goals[g]||null}
+function moveOrder(){
+ var w=worstAnswerPerArea(),as=areaScores();
+ var ids=lane().areas.map(function(a){return a.id});
+ ids.sort(function(x,y){var a=(w[x]!=null?w[x]:as[x].score),b=(w[y]!=null?w[y]:as[y].score);return a-b});
+ var g=goalPick(),promoted=false;
+ if(g&&g.area&&ids[0]!==g.area){ids=ids.filter(function(i){return i!==g.area});ids.unshift(g.area);promoted=true}
+ return {ids:ids,promoted:promoted,goalArea:g?g.area:null};
+}
+/* ---------- money ---------- */
+function sizeVal(qid){
+ var q=lane().questions.filter(function(x){return x.id===qid})[0];if(!q)return null;
+ var a=S.ans[qid];var typed=(S.typed[qid]||"").replace(/,/g,"");
+ var m=typed.match(/\d+(\.\d+)?/);
+ if(m){return {v:parseFloat(m[0]),src:"typed",label:S.typed[qid]}}
+ if(a==null)return null;var o=q.opts[a];if(!o)return null;
+ return {v:o.v,src:"tap",label:tok(o.t),rd:tok(o.rd||"")};
+}
+function money(){
+ if(S.lane==="ent"){
+  var h=sizeVal("z_hours"),r=sizeVal("z_rate"),W=S.lvW||46;
+  if(!h||!r)return null;
+  var annual=h.v*r.v*W;
+  return {kind:"ent",h:h,r:r,W:W,annual:annual,monthly:annual/12};
+ }else{
+  var d=sizeVal("z_dephrs"),r2=sizeVal("z_rate"),n=sizeVal("z_clients");
+  if(!d||!r2||!n)return null;
+  var annual2=d.v*r2.v*n.v;
+  return {kind:"mssp",d:d,r:r2,n:n,annual:annual2,monthly:annual2/12,perClient:d.v*r2.v};
+ }
+}
+/* ================= HOME ================= */
+var ROT=["wired access","endpoint posture","guest WiFi","remote access","cellular devices"],rotI=0;
+function tickRot(){rotI=(rotI+1)%ROT.length;var e=el("rotword");if(e)e.textContent=ROT[rotI]}
+setInterval(tickRot,2400);
+
+var HERO={nodes:[
+ {id:"wired",n:"Wired + wireless",on:false},{id:"endp",n:"Endpoint checks",on:false},
+ {id:"guest",n:"Guest WiFi",on:false},{id:"rem",n:"Remote access",on:false},{id:"cell",n:"Cellular / IoT",on:false}
+]};
+function heroSVG(){
+ var W=520,H=482,bx=14,bw=176,bh=54,gap=78,y0=18,hub={x:392,y:208,r:74};
+ var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Five connection types consolidating onto the S3M platform">';
+ s+='<defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16273F"/><stop offset="1" stop-color="#0D1A2F"/></linearGradient></defs>';
+ var sep=0;
+ HERO.nodes.forEach(function(nd,i){
+  var y=y0+i*gap,cy=y+bh/2;
+  var on=nd.on;if(!on)sep++;
+  var lx1=bx+bw,ly1=cy,lx2=hub.x-hub.r+6,ly2=hub.y+(cy-hub.y)*0.42;if(ly2>hub.y+52)ly2=hub.y+52;if(ly2<hub.y-52)ly2=hub.y-52;
+  if(on){
+   s+='<path d="M'+lx1+' '+ly1+' C '+(lx1+70)+' '+ly1+', '+(lx2-60)+' '+ly2+', '+lx2+' '+ly2+'" fill="none" stroke="#F5821F" stroke-width="3.4" opacity=".95"/>';
+   s+='<circle cx="'+lx2+'" cy="'+ly2+'" r="4.5" fill="#F5821F"/>';
+  }else{
+   var mx=lx1+64;
+   s+='<path d="M'+lx1+' '+ly1+' H '+mx+'" fill="none" stroke="#F26D6D" stroke-width="2.6" stroke-dasharray="5 6" opacity=".85"/>';
+   s+='<rect x="'+(mx+4)+'" y="'+(cy-11)+'" width="70" height="22" rx="5" fill="#0D1A2F" stroke="#F26D6D" stroke-opacity=".55"/>';
+   s+='<text x="'+(mx+39)+'" y="'+(cy+4)+'" text-anchor="middle" font-family="IBM Plex Mono" font-size="8.4" fill="#F26D6D" letter-spacing="1">CONSOLE '+(sep)+'</text>';
+  }
+  s+='<g class="hnode" data-h="'+i+'" tabindex="0" role="button" aria-label="Toggle '+esc(nd.n)+'">';
+  s+='<rect x="'+bx+'" y="'+y+'" width="'+bw+'" height="'+bh+'" rx="10" fill="url(#hg)" stroke="'+(on?"#F5821F":"#22375A")+'" stroke-width="1.4"/>';
+  s+='<text x="'+(bx+14)+'" y="'+(y+22)+'" font-family="Space Grotesk" font-size="13.5" font-weight="600" fill="#EDF3FC">'+esc(nd.n)+'</text>';
+  s+='<text x="'+(bx+14)+'" y="'+(y+40)+'" font-family="IBM Plex Mono" font-size="8.6" letter-spacing="1.2" fill="'+(on?"#F5A54F":"#7288A8")+'">'+(on?"ON THE PLATFORM":"SEPARATE VENDOR")+'</text>';
+  s+='</g>';
+ });
+ /* hub */
+ function hexPts(cx,cy,r){var p=[];for(var k=0;k<6;k++){var a=Math.PI/180*(60*k-30);p.push((cx+r*Math.cos(a)).toFixed(1)+","+(cy+r*Math.sin(a)).toFixed(1))}return p.join(" ")}
+ s+='<polygon points="'+hexPts(hub.x,hub.y,hub.r+12)+'" fill="none" stroke="#3D6CC0" stroke-opacity=".45" stroke-width="1.4"/>';
+ s+='<polygon points="'+hexPts(hub.x,hub.y,hub.r)+'" fill="#101E33" stroke="#F5821F" stroke-width="2.4"/>';
+ s+='<text x="'+hub.x+'" y="'+(hub.y-12)+'" text-anchor="middle" font-family="Space Grotesk" font-size="19" font-weight="700" fill="#EDF3FC">S3M</text>';
+ s+='<text x="'+hub.x+'" y="'+(hub.y+7)+'" text-anchor="middle" font-family="IBM Plex Mono" font-size="8.6" letter-spacing="1.6" fill="#9FB2CC">ACCESS ENGINE</text>';
+ s+='<text x="'+hub.x+'" y="'+(hub.y+24)+'" text-anchor="middle" font-family="IBM Plex Mono" font-size="8.2" letter-spacing="1" fill="#5FD0EE">ONE POLICY ENGINE</text>';
+ /* counter */
+ var consoles=sep+1;
+ s+='<rect x="300" y="400" width="184" height="64" rx="10" fill="#0D1A2F" stroke="#22375A"/>';
+ s+='<text x="392" y="424" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" letter-spacing="1.4" fill="#7288A8">CONSOLES SOMEONE CHECKS</text>';
+ s+='<text x="392" y="452" text-anchor="middle" font-family="Space Grotesk" font-size="26" font-weight="700" fill="'+(consoles===1?"#3ECF8E":"#F5821F")+'">'+consoles+'</text>';
+ s+='</svg>';
+ return s;
+}
+function drawHero(){var b=el("herosvg");if(!b)return;b.innerHTML=heroSVG();
+ b.querySelectorAll(".hnode").forEach(function(g){
+  function flip(){var i=+g.getAttribute("data-h");HERO.nodes[i].on=!HERO.nodes[i].on;drawHero()}
+  g.addEventListener("click",flip);
+  g.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();flip()}});
+ });
+}
+function heroIntro(){var i=0;function step(){if(i<HERO.nodes.length){HERO.nodes[i].on=true;i++;drawHero();setTimeout(step,620)}}setTimeout(step,700)}
+
+/* ================= FLOW ================= */
+function startDefault(){show("scr-home");var t=el("lanepick");if(t&&t.scrollIntoView)setTimeout(function(){t.scrollIntoView({behavior:"smooth",block:"start"})},60)}
+function startLane(l){S.lane=l;S.i=0;S.ans={};S.typed={};show("scr-q");renderQ()}
+function goHome(){show("scr-home")}
+function QS(){return lane().questions}
+function sectName(q){
+ if(q.kind==="route")return "About you";
+ if(q.kind==="size")return "Your figures";
+ if(q.kind==="goal")return "Your goal";
+ var a=areaOf(q.area);return a?a.nm:"";
+}
+function sectColor(q){
+ if(q.kind==="score"){var i=lane().areas.map(function(a){return a.id}).indexOf(q.area);return ["var(--a1)","var(--a2)","var(--a3)","var(--a4)"][i]||"var(--org)"}
+ return "var(--mut)";
+}
+function captureTyped(){var t=el("own-ta");if(t){var q=QS()[S.i];S.typed[q.id]=t.value}}
+function renderQ(){
+ var q=QS()[S.i],n=QS().length;
+ el("qcount").textContent="Question "+(S.i+1)+" of "+n;
+ var sn=el("qsect");sn.textContent=sectName(q)+"  \u00B7  "+(S.lane==="ent"?"Enterprise lane":"MSSP lane");sn.style.color=sectColor(q);
+ el("qfill").style.width=Math.round((S.i)/n*100)+"%";
+ var h="";
+ if(q.kind==="goal"){
+  h+='<div class="qq">'+esc(lane().goalQ)+'</div><div class="qhelp">This is quoted back at the top of the plan, and the plan is filtered through it.</div>';
+  lane().goals.forEach(function(g,i){
+   h+='<button class="opt'+(S.ans.goal===i?" on":"")+'" data-i="'+i+'">'+esc(g.t)+'</button>';
+  });
+ }else{
+  h+='<div class="qq">'+esc(tok(q.q))+'</div><div class="qhelp">'+esc(tok(q.help||""))+'</div>';
+  q.opts.forEach(function(o,i){
+   h+='<button class="opt'+(S.ans[q.id]===i?" on":"")+'" data-i="'+i+'">'+esc(tok(o.t));
+   if(o.rd)h+='<span class="rd">'+esc(tok(o.rd))+'</span>';
+   else if(o.na)h+='<span class="rd">Fine to pick: the report will say so honestly rather than score it.</span>';
+   h+='</button>';
+  });
+ }
+ h+='<div class="own"><div class="lbl">Or answer in your own words. Typed answers are quoted word for word in the report and never change a score'+(q.kind==="size"?", unless they contain a figure, which is then used as your number":"")+'.</div><div class="ownrow"><textarea id="own-ta" placeholder="Type here if none of the options fits\u2026">'+esc(S.typed[q.id]||"")+'</textarea><button class="micbtn" id="micbtn" type="button">\uD83C\uDF99 Speak</button></div></div>';
+ h+='<div class="qnav"><button class="qback" onclick="qBack()">'+(S.i===0?"\u2190 Back to the start":"\u2190 Back")+'</button><button class="btn sm" onclick="qNext(true)">'+(S.i===n-1?"Build my report \u2192":"Next \u2192")+'</button></div>';
+ el("qscreen").innerHTML=h;
+ el("qscreen").querySelectorAll(".opt").forEach(function(b){
+  b.addEventListener("click",function(){
+   captureTyped();
+   var q2=QS()[S.i],i=+b.getAttribute("data-i");
+   if(q2.kind==="goal"){if(!lane().goals[i])return;S.ans.goal=i}
+   else{if(!q2.opts[i])return;S.ans[q2.id]=i}
+   renderQ();
+   var at=S.i,qid=q2.id;
+   setTimeout(function(){if(S.i===at&&QS()[S.i].id===qid)qNext(false)},850);
+  });
+ });
+ setupMic();
+ window.scrollTo(0,0);
+}
+function qBack(){captureTyped();if(S.i===0){goHome();return}S.i--;renderQ()}
+function qNext(manual){
+ captureTyped();
+ var q=QS()[S.i];
+ var answered=(q.kind==="goal"?S.ans.goal!=null:S.ans[q.id]!=null)||(S.typed[q.id]||"").trim().length>0;
+ if(!answered&&manual)return;
+ if(!answered)return;
+ if(S.i<QS().length-1){S.i++;renderQ()}else{toGate()}
+}
+function backToLastQ(){S.i=QS().length-1;show("scr-q");renderQ()}
+function setupMic(){
+ var b=el("micbtn"),SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!b)return;if(!SR){b.style.display="none";return}
+ var rec=null;
+ b.addEventListener("click",function(){
+  if(rec){rec.stop();return}
+  rec=new SR();rec.lang="en-GB";rec.interimResults=false;b.classList.add("rec");b.textContent="\u25A0 Stop";
+  rec.onresult=function(ev){var t=el("own-ta");if(t)t.value=(t.value+" "+ev.results[0][0].transcript).trim()};
+  rec.onend=function(){b.classList.remove("rec");b.textContent="\uD83C\uDF99 Speak";rec=null};
+  try{rec.start()}catch(e){rec=null}
+ });
+}
+function toGate(){
+ var tapped=scoredAnswers().length;
+ if(tapped===0){
+  el("qscreen").innerHTML='<div class="box rl"><h3>The check needs at least some tapped answers</h3><p style="color:var(--mut);font-size:14.5px">Typed answers are quoted, never scored, so a run answered only in words would produce a report with nothing behind the numbers. Rather than pretend otherwise, go back and tap the nearest option on a few of the scored questions, and keep the typed notes: both appear in the report.</p><p style="margin-top:12px"><button class="btn sm" onclick="S.i=2;renderQ()">Back to the first scored question</button></p></div>';
+  return;
+ }
+ var w=weakest(),b=BANDS[bandIdx(w.score)];
+ el("teasebox").innerHTML='<span class="k">Your headline, before the detail</span><div class="big">'+esc(b.n)+' \u00B7 weakest area '+esc(w.nm)+'</div><p>The full report shows the score behind that, what the current stack costs a year in your own figures, the fix map, and a 90 day plan. All of it opens on the next screen.</p>';
+ show("scr-gate");
+}
+function unlock(){
+ var fn=el("g-fn").value.trim(),ln=el("g-ln").value.trim(),em=el("g-em").value.trim(),co=el("g-co").value.trim();
+ var err=el("gerr");
+ if(!fn||!ln||!em||!co){err.textContent="All four fields are needed: first name, surname, work email and company.";err.style.display="block";return}
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){err.textContent="That email does not look complete. Check it and try again.";err.style.display="block";return}
+ err.style.display="none";
+ S.gate={fn:fn,ln:ln,em:em,co:co};
+ postLead();
+ buildReport();
+ show("scr-rep");
+}
+function postLead(){
+ if(location.protocol.indexOf("http")!==0)return;
+ try{
+  var w=weakest(),m=money();
+  var payload={lane:S.lane,gate:S.gate,verdict:BANDS[bandIdx(w.score)].n,weakest:w.nm,weakestScore:+w.score.toFixed(1),readiness:readiness(),gaps:gaps().length,annualCost:m?Math.round(m.annual):null,currency:S.cur,goal:goalPick()?goalPick().t:(S.typed.goal||null),
+   answers:lane().questions.map(function(q){return {id:q.id,q:tok(q.q||lane().goalQ),tapped:(q.kind==="goal"?(goalPick()?goalPick().t:null):(S.ans[q.id]!=null&&q.opts[S.ans[q.id]]?tok(q.opts[S.ans[q.id]].t):null)),typed:S.typed[q.id]||null}})};
+  var c=new AbortController();setTimeout(function(){c.abort()},6000);
+  fetch("/api/lead",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:c.signal}).catch(function(){});
+ }catch(e){}
+}
+function setCur(c){S.cur=c;document.querySelectorAll(".curbtn").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-cur")===c)});
+ if(el("scr-q").classList.contains("on"))renderQ();
+ if(el("scr-rep").classList.contains("on"))buildReport();
+}
+</script>
+<script>
+/* ================= REPORT ================= */
+var LV={}; /* live lever values */
+function resetLevers(){var m0=money();if(!m0)return;LV={};S.lvW=46;
+ if(m0.kind==="ent"){LV.h=m0.h.v;LV.r=m0.r.v;LV.W=46}else{LV.d=m0.d.v;LV.r=m0.r.v;LV.n=m0.n.v}}
+function dstr(){var d=new Date();return d.getDate()+" "+["January","February","March","April","May","June","July","August","September","October","November","December"][d.getMonth()]+" "+d.getFullYear()}
+function moveFor(id){return lane().moves[id]}
+function phaseSaves(annual){return [Math.round(annual*.15),Math.round(annual*.35),Math.round(annual*.55)]}
+
+function chartSVG(start){
+ var W=680,H=250,padL=86,padR=30,padT=26,padB=44;
+ var vals=[start,start*.85,start*.65,start*.45],labs=["Today","Day 30","Day 60","Day 90"];
+ var max=start*1.08;
+ function X(i){return padL+(W-padL-padR)*i/3}
+ function Y(v){return padT+(H-padT-padB)*(1-v/max)}
+ var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="What standing still costs at each milestone">';
+ for(var g=0;g<4;g++){var gv=max*g/3,gy=Y(gv);
+  s+='<line x1="'+padL+'" y1="'+gy+'" x2="'+(W-padR)+'" y2="'+gy+'" stroke="#22375A" stroke-width="1"/>';
+  s+='<text x="'+(padL-8)+'" y="'+(gy+4)+'" text-anchor="end" font-family="IBM Plex Mono" font-size="9.5" fill="#7288A8">'+fmt(gv)+'</text>';}
+ var pts=vals.map(function(v,i){return X(i)+","+Y(v)}).join(" ");
+ s+='<polyline points="'+pts+'" fill="none" stroke="#F5821F" stroke-width="3.6"/>';
+ vals.forEach(function(v,i){
+  s+='<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="5.5" fill="#F5821F" stroke="#0D1A2F" stroke-width="2"/>';
+  s+='<text x="'+X(i)+'" y="'+(Y(v)-12)+'" text-anchor="'+(i===0?"start":(i===3?"end":"middle"))+'" font-family="Space Grotesk" font-weight="700" font-size="13" fill="#EDF3FC">'+fmt(v)+'</text>';
+  s+='<text x="'+X(i)+'" y="'+(H-16)+'" text-anchor="'+(i===0?"start":(i===3?"end":"middle"))+'" font-family="IBM Plex Mono" font-size="10" fill="#9FB2CC">'+labs[i]+'</text>';
+ });
+ s+='</svg>';return s;
+}
+
+function buildReport(){
+ var L=lane(),as=areaScores(),w=weakest(),bi=bandIdx(w.score),band=BANDS[bi],gp=gaps(),m=money();
+ resetLevers();
+ var A=L.areas,ord=moveOrder(),g=goalPick(),goalTyped=(S.typed.goal||"").trim();
+ var seat=(S.ans.seat!=null&&QS()[0].opts[S.ans.seat])?QS()[0].opts[S.ans.seat].t:"";
+ var stackQ=L.questions[1],stackA=(S.ans[stackQ.id]!=null&&stackQ.opts[S.ans[stackQ.id]])?stackQ.opts[S.ans[stackQ.id]].t:"";
+ var cellQ=S.lane==="ent"?"q_cell":"q_cellm";
+ var cellNA=(function(){var q=L.questions.filter(function(x){return x.id===cellQ})[0];var a=S.ans[cellQ];return a!=null&&q.opts[a]&&q.opts[a].na})();
+ el("repcrumb").textContent=(L.title+" \u00B7 "+(S.gate.co||"")).toUpperCase();
+ var pn=el("pnav").querySelector(".in");
+ var PARTS=[["p1","1 \u00B7 DIAGNOSIS"],["p2","2 \u00B7 COST"],["p3","3 \u00B7 FIX MAP"],["p4","4 \u00B7 PLAN"],["p5","5 \u00B7 RECEIPTS"],["apx","APPENDIX"]];
+ pn.innerHTML=PARTS.map(function(p){return '<span role="button" tabindex="0" data-go="'+p[0]+'">'+p[1]+'</span>'}).join("");
+
+ var h="";
+ /* ---- masthead ---- */
+ h+='<div class="mast"><span class="k">'+esc(L.title.toUpperCase())+'</span>';
+ h+='<div class="who">Prepared for '+esc(S.gate.fn+" "+S.gate.ln)+' at '+esc(S.gate.co)+' \u00B7 '+esc(seat)+' \u00B7 '+dstr()+'</div>';
+ h+='<div class="vbig"><div class="vnum">'+w.score.toFixed(1)+'<span class="of">OF 10 \u00B7 WEAKEST AREA</span></div><div><div class="vword">'+esc(band.n)+'</div></div></div>';
+ h+='<p class="vlead"><b>'+esc(band.n)+'</b> means: '+esc(L.bandsMean[bi])+' Your weakest of four areas is <b>'+esc(w.nm)+'</b> at '+w.score.toFixed(1)+' of 10, and the verdict follows the weakest area, never the average, because an access stack runs at the pace of its least controlled part.</p>';
+ h+='<div class="strip">';
+ BANDS.forEach(function(b,i){
+  h+='<div class="cell'+(i===bi?" you":"")+'">'+(i===bi?'<div class="yy">YOU \u00B7 '+w.score.toFixed(1)+'</div>':'')+'<div class="rng">'+esc(b.r)+'</div><div class="bn">'+esc(b.n)+'</div><div class="bm">'+esc(L.bandsMean[i])+'</div></div>';
+ });
+ h+='</div><div class="stripnote">Set by your weakest area, never by your average. All four bands are shown with what each one means, and your place is marked. Who tends to sit in each band, plus how far you are from the next one up, is in the ladder inside Part 1.</div>';
+ h+='<div class="whatis" style="margin:6px 0 8px"><b>What this check is, in one line.</b> '+esc(L.what)+'</div>';
+ h+='<div class="notice" id="repnotice">'+(S.live?"Your details have reached the S3M team."+(S.liveEmail?" A summary of this report is on its way to your inbox: use Download this report at the end to keep the full copy.":" Email delivery is not switched on in this build, so nothing has been sent to your inbox: use Download this report at the end to keep a copy."):"This copy is running as a preview, so nothing has been sent anywhere. Use Download this report at the end to keep a copy.")+'</div>';
+ /* contents */
+ var CONTS=[["p1","Part 1 \u00B7 4 min","The diagnosis","Four areas scored, the verdict, and where you sit."],["p2","Part 2 \u00B7 4 min","The cost","The number, the printed sum, and live levers to test it."],["p3","Part 3 \u00B7 4 min","The fix map","Every gap matched to the S3M module that owns it."],["p4","Part 4 \u00B7 3 min","The plan","The first 90 days, sequenced, with the trajectory."],["p5","Part 5 \u00B7 2 min","The receipts","Where every answer went. Check the working."]];
+ h+='<div class="contents">'+CONTS.map(function(c){return '<div class="cont" role="button" tabindex="0" data-go="'+c[0]+'"><span class="k">'+c[1]+'</span><b>'+c[2]+'</b><p>'+c[3]+'</p></div>'}).join("")+'</div>';
+ h+='<div class="readnote">Short on time, or going through this with somebody? Five stops, about seventeen minutes, in the order the conversation actually runs. Nothing is hidden behind a summary: the cards above are the path through it.</div>';
+ h+='</div>';
+
+ /* ================= PART 1 ================= */
+ h+='<div class="sec" id="p1"><div class="pk"><span class="pn">PART 1</span></div><h2>The diagnosis</h2>';
+ h+='<p class="lead">Four areas, each scored 1 to 10 from the answers you tapped. The verdict follows your weakest area, never the average. That is not a scoring quirk: the console nobody is watching is the one the next problem comes through, so the least controlled area is where the work starts.</p>';
+ /* 15 seconds */
+ h+='<div class="box hl"><h3>Your diagnosis in 15 seconds</h3><ul>';
+ if(m){h+='<li>Standing still costs an estimated <b>'+fmt(m.annual)+' a year</b> in '+(m.kind==="ent"?"team time spent operating the access stack":"engineer time spent deploying clients on the current stack")+', from your own figures. The arithmetic is printed in full in Part 2.</li>';}
+ else{h+='<li>No running cost is shown, because the sizing questions were not answered with figures. The report will not invent one.</li>';}
+ h+='<li>Your weakest of four areas is <b>'+esc(w.nm)+'</b> at '+w.score.toFixed(1)+' of 10, which lands in <b>'+esc(band.n)+'</b>.</li>';
+ var pk=w.score<=5;
+ h+='<li>This is a <b>'+(pk?"painkiller":"vitamin")+'</b>: '+(pk?"it is costing you now, not insurance for later.":"nothing is failing; the work would strengthen a sound position.")+' Both terms are defined below.</li>';
+ h+='<li><b>'+gp.length+' gap'+(gp.length===1?"":"s")+' found</b>, each one named and matched to its fix in Part 3.</li>';
+ if(S.lane==="mssp"){var lost=sizeVal("z_lost");if(lost&&lost.v>0)h+='<li>You counted <b>'+lost.v+' deal'+(lost.v===1?"":"s")+'</b> lost in a year to deployment model fit. That stays a count, not a cost: pricing it would need deal values you never gave, and the report will not guess them.</li>';}
+ if(S.lane==="ent"){var sp=sizeVal("z_spend");if(sp&&sp.v>0)h+='<li>Your contract spend band is noted in Part 2 and deliberately never turned into a savings claim. The reason is printed there.</li>';}
+ h+='<li>Everything below is built around your stated goal: <b>'+esc(g?g.t:(goalTyped||"not stated"))+'</b></li>';
+ h+='</ul></div>';
+ /* tiles */
+ h+='<h3 style="margin:18px 0 10px">The numbers behind that verdict, one line each</h3><div class="tiles six">';
+ if(m)h+='<div class="tile gold"><div class="tl">'+(m.kind==="ent"?"Annual cost of standing still":"Annual deployment cost")+'</div><div class="tv">'+fmt(m.annual)+'</div><div class="td">Computed in Part 2. Your figures, our arithmetic.</div></div>';
+ h+='<div class="tile"><div class="tl">Access control score</div><div class="tv">'+readiness()+'%</div><div class="td">The average of your four area scores. 70% and above is strong.</div></div>';
+ h+='<div class="tile"><div class="tl">Weakest area</div><div class="tv">'+esc(w.nm)+'</div><div class="td">'+w.score.toFixed(1)+' of 10. The verdict is set here, never by the average.</div></div>';
+ h+='<div class="tile"><div class="tl">Gaps found</div><div class="tv">'+gp.length+'</div><div class="td">Answers scoring under 6.5. Every one is named and fixed in Part 3.</div></div>';
+ if(m&&m.kind==="ent")h+='<div class="tile"><div class="tl">Hours a week on the stack</div><div class="tv">'+m.h.v+'</div><div class="td">'+(m.h.src==="typed"?"Taken from your own words.":"Your tapped band, read as its stated value.")+' Every Part 2 figure is built on this.</div></div>';
+ if(m&&m.kind==="mssp")h+='<div class="tile"><div class="tl">New clients a year</div><div class="tv">'+m.n.v+'</div><div class="td">'+(m.n.src==="typed"?"Taken from your own words.":"Your tapped band, read as its stated value.")+' Every Part 2 figure is built on this.</div></div>';
+ if(m)h+='<div class="tile"><div class="tl">Cost of that time per hour</div><div class="tv">'+fmt(m.r.v)+'</div><div class="td">'+(m.r.src==="typed"?"Taken from your own words.":"Your tapped band. The currency toggle changes the symbol, never the amount.")+'</div></div>';
+ h+='</div>';
+ /* ladder */
+ h+='<h3 style="margin:18px 0 8px">Where you sit: the scale, who sits on each rung, and your place on it</h3>';
+ h+='<div class="readnote">The same four bands as the strip at the top. The strip says what each band means; this ladder adds who tends to sit there and how far you are from the next rung up. A 10 does not exist: the gap to 10 is the gap the plan in Part 4 closes.</div>';
+ h+='<div class="ladder">';
+ for(var i=3;i>=0;i--){
+  var you=i===bi;
+  h+='<div class="rung'+(you?" you":"")+'"><div><div class="rr">'+esc(BANDS[i].r)+'</div><div class="rb">'+(you?'YOU ARE HERE \u00B7 '+w.score.toFixed(1)+'<br>':'')+esc(BANDS[i].n)+'</div></div><div class="rw">'+esc(L.bandsWho[i])+'</div><div>'+(you&&i<3?'<div class="dist">The next rung up starts at '+[4,6,8][i]+'. You are '+([4,6,8][i]-w.score).toFixed(1)+' points on '+esc(w.nm)+' from it.</div>':"")+'</div></div>';
+ }
+ h+='</div>';
+ /* areas */
+ h+='<h3 style="margin:22px 0 6px">Four areas: each one, scored from your answers</h3>';
+ h+='<div class="readnote">Each area runs 1 to 10 and states what a 1 and a 10 look like, so the number has something to mean. Under each area, every answer that fed it is shown as its own scored row, so nothing is averaged out of sight. The shaded band on each bar marks 4 to 7, where most '+(S.lane==="ent"?"enterprise stacks":"MSSP stacks")+' land: below it is a live gap, above it is genuinely strong.'+(cellNA?" One answer was set aside as not applicable, so its area is scored from the remaining answer and marked \u2248 as an estimate.":"")+'</div>';
+ h+='<div class="arealist">';
+ A.forEach(function(ar){
+  var x=as[ar.id];
+  h+='<div class="area"><div class="top"><h3>'+esc(ar.nm)+(x.id===w.id?'<span class="wtag">WEAKEST</span>':'')+'</h3><div class="sc">'+(x.approx||x.est?"\u2248 ":"")+x.score.toFixed(1)+' <span style="font-size:12px;color:var(--dim)">of 10</span></div></div>';
+  h+='<div class="desc">'+esc(ar.desc)+'</div>';
+  h+='<div class="abar"><div class="band"></div><div class="fill" style="width:'+(x.score*10)+'%"></div></div>';
+  h+='<div class="anch"><span><b>1 looks like:</b> '+esc(ar.a1)+'.</span><span style="text-align:right"><b>10 looks like:</b> '+esc(ar.a10)+'.</span></div>';
+  x.rows.forEach(function(r){
+   h+='<div class="arow"><div><div class="aq">'+esc(tok(r.q.q))+'</div><div class="aa">from your answer: \u201C'+esc(tok(r.opt.t))+'\u201D'+(r.typed?' \u00B7 with your note quoted in Part 5':"")+'</div></div><div class="as">'+r.s.toFixed(1)+'</div></div>';
+  });
+  if(x.approx)h+='<div class="aa" style="font-size:12px;color:var(--dim);margin-top:6px">Scored from one answer, so shown as \u2248 an estimate.</div>';
+  if(x.est)h+='<div class="aa" style="font-size:12px;color:var(--dim);margin-top:6px">No answer fed this area, so it carries the average of the other three, marked \u2248. Nothing here treats that as a measurement.</div>';
+  h+='</div>';
+ });
+ h+='</div>';
+ /* painkiller */
+ h+='<div class="box dark"><h3>Painkiller or vitamin: is this costing you now, or insurance for later?</h3><ul>';
+ h+='<li><b>Painkiller:</b> an active weakness spending money or time every month. Fixing it removes a cost you are already paying.</li>';
+ h+='<li><b>Vitamin:</b> nothing is failing. The work strengthens a sound position: insurance for later.</li>';
+ h+='<li><b>The printed rule:</b> a weakest area of 5 or below is a painkiller, above 5 is a vitamin. Yours is a <b>'+(pk?"painkiller":"vitamin")+'</b>: '+esc(w.nm)+' sits at '+w.score.toFixed(1)+', so the cost in Part 2 is '+(pk?"being spent now, not someday.":"more about strengthening than stopping a leak, and the report says so rather than manufacturing urgency.")+'</li>';
+ h+='</ul></div>';
+ /* first move */
+ var firstId=ord.ids[0],fm=moveFor(firstId),fmA=as[firstId];
+ h+='<div class="box hl"><span class="k">START HERE \u00B7 YOUR FIRST MOVE</span><h3 style="margin-top:8px">'+esc(fm.title)+'</h3>';
+ if(ord.promoted&&firstId!==w.id){h+='<p style="color:var(--mut);font-size:14px;margin-bottom:8px">Note that this is not your weakest area. It leads because it is the area your stated goal points at, and the plan is filtered through your goal: that is the one stated exception to the order rule printed at the top of Part 4. Your weakest area, '+esc(w.nm)+', is still in the first 90 days.</p>';}
+ h+='<p style="color:var(--mut);font-size:14px">'+esc(L.firstMoveNote)+' Delivered by '+esc(modNames(fm.mods))+'. The order behind this, and the two moves that follow it, are in Part 4.</p></div>';
+ h+='<p class="readnote">That is the diagnosis. Next: what standing still costs.</p></div>';
+
+ /* ================= PART 2 ================= */
+ h+='<div class="sec" id="p2"><div class="pk"><span class="pn">PART 2</span></div><h2>The cost</h2>';
+ h+='<p class="lead">'+esc(L.costIntro)+'</p>';
+ if(m){
+  h+='<div class="work"><h3 style="margin-bottom:10px">The number, and exactly where it came from</h3>';
+  if(m.kind==="ent"){
+   h+='<div class="ln">We asked how many people hours a week go on operating the access tools \u00B7 '+(m.h.src==="typed"?'you typed \u201C'+esc(m.h.label)+'\u201D \u00B7 taken from your own words as <b>'+m.h.v+' hours a week</b>':'you answered \u201C'+esc(m.h.label)+'\u201D \u00B7 '+esc(m.h.rd))+'</div>';
+   h+='<div class="ln">We asked what an hour of that time costs, all in \u00B7 '+(m.r.src==="typed"?'you typed \u201C'+esc(m.r.label)+'\u201D \u00B7 taken from your own words as <b>'+fmt(m.r.v)+' an hour</b>':'you answered \u201C'+esc(m.r.label)+'\u201D \u00B7 '+esc(m.r.rd))+'</div>';
+   h+='<div class="ln">Working weeks a year \u00B7 <b>46</b> \u00B7 a stated planning assumption of ours, not a figure of yours: its lever is below</div>';
+   h+='<div class="ln"><b>'+m.h.v+' hours \u00D7 '+fmt(m.r.v)+' \u00D7 46 weeks = '+fmt(m.annual)+'</b></div>';
+  }else{
+   h+='<div class="ln">We asked the engineer hours in one typical client deployment \u00B7 '+(m.d.src==="typed"?'you typed \u201C'+esc(m.d.label)+'\u201D \u00B7 taken from your own words as <b>'+m.d.v+' hours</b>':'you answered \u201C'+esc(m.d.label)+'\u201D \u00B7 '+esc(m.d.rd))+'</div>';
+   h+='<div class="ln">We asked what an hour of that engineering time costs, all in \u00B7 '+(m.r.src==="typed"?'you typed \u201C'+esc(m.r.label)+'\u201D \u00B7 taken from your own words as <b>'+fmt(m.r.v)+' an hour</b>':'you answered \u201C'+esc(m.r.label)+'\u201D \u00B7 '+esc(m.r.rd))+'</div>';
+   h+='<div class="ln">We asked how many new managed access clients land in a typical year \u00B7 '+(m.n.src==="typed"?'you typed \u201C'+esc(m.n.label)+'\u201D \u00B7 taken from your own words as <b>'+m.n.v+'</b>':'you answered \u201C'+esc(m.n.label)+'\u201D \u00B7 '+esc(m.n.rd))+'</div>';
+   h+='<div class="ln"><b>'+m.d.v+' hours \u00D7 '+fmt(m.r.v)+' \u00D7 '+m.n.v+' clients = '+fmt(m.annual)+'</b></div>';
+  }
+  h+='</div>';
+  h+='<div class="bignum" id="cost-head">'+fmt(m.annual)+'<small>A year, on the current way of working. Your figures, our arithmetic, no guarantees. Each band you tapped was read as the single stated value printed beside it, never a hidden range, so this is one checkable number rather than a wide spread. The levers below are how you test it.</small></div>';
+  h+='<div class="tiles">';
+  h+='<div class="tile"><div class="tl">Per month it continues</div><div class="tv" id="cost-month">'+fmt(m.monthly)+'</div><div class="td">Every month nothing changes spends it again.</div></div>';
+  if(m.kind==="mssp")h+='<div class="tile"><div class="tl">Per client deployment</div><div class="tv">'+fmt(m.perClient)+'</div><div class="td">Engineer hours multiplied by their cost, per new client.</div></div>';
+  else h+='<div class="tile"><div class="tl">Hours a year</div><div class="tv">'+(m.h.v*46).toLocaleString()+'</div><div class="td">'+m.h.v+' hours a week across 46 working weeks.</div></div>';
+  h+='<div class="tile"><div class="tl">Used in Part 4</div><div class="tv">'+fmt(m.annual)+'</div><div class="td">The trajectory chart in Part 4 starts from this figure.</div></div>';
+  h+='</div>';
+  /* levers */
+  h+='<div class="levers noprint" id="leverbox"><h3><span class="k">LIVE</span> Test the number: move the levers, the figures follow</h3>';
+  h+='<p style="font-size:13px;color:var(--mut);margin-top:6px">The sliders start on the answers you gave. Move them and the two figures below recompute live. The printed working above never changes: it stays exactly as you answered it. The toggle at the top changes the currency symbol only, never the amount, so set the hourly figure in the currency you picked.</p>';
+  if(m.kind==="ent"){
+   h+='<div class="lv"><div class="lt"><span>People hours a week on the access stack</span><b id="lv-h-v">'+m.h.v+'</b></div><input type="range" id="lv-h" min="'+Math.min(1,m.h.v)+'" max="'+Math.max(60,m.h.v)+'" step="1" value="'+m.h.v+'"></div>';
+   h+='<div class="lv"><div class="lt"><span>Cost per hour, all in</span><b id="lv-r-v">'+fmt(m.r.v)+'</b></div><input type="range" id="lv-r" min="'+Math.min(25,m.r.v)+'" max="'+Math.max(200,m.r.v)+'" step="1" value="'+m.r.v+'"></div>';
+   h+='<div class="lvassump"><span class="k">OUR ASSUMPTION, NOT YOURS \u00B7 DISAGREE WITH IT HERE</span>';
+   h+='<div class="lv"><div class="lt"><span>Working weeks a year</span><b id="lv-w-v">46</b></div><input type="range" id="lv-w" min="40" max="52" step="1" value="46"></div></div>';
+  }else{
+   h+='<div class="lv"><div class="lt"><span>Engineer hours per client deployment</span><b id="lv-d-v">'+m.d.v+'</b></div><input type="range" id="lv-d" min="'+Math.min(10,m.d.v)+'" max="'+Math.max(400,m.d.v)+'" step="1" value="'+m.d.v+'"></div>';
+   h+='<div class="lv"><div class="lt"><span>Cost per hour, all in</span><b id="lv-r-v">'+fmt(m.r.v)+'</b></div><input type="range" id="lv-r" min="'+Math.min(25,m.r.v)+'" max="'+Math.max(200,m.r.v)+'" step="1" value="'+m.r.v+'"></div>';
+   h+='<div class="lv"><div class="lt"><span>New clients a year</span><b id="lv-n-v">'+m.n.v+'</b></div><input type="range" id="lv-n" min="'+Math.min(1,m.n.v)+'" max="'+Math.max(25,m.n.v)+'" step="1" value="'+m.n.v+'"></div>';
+  }
+  h+='<div class="lvout"><div class="tile gold"><div class="tl">A year</div><div class="tv" id="lv-annual">'+fmt(m.annual)+'</div></div><div class="tile"><div class="tl">A month</div><div class="tv" id="lv-month">'+fmt(m.monthly)+'</div></div></div>';
+  h+='<div class="lvstate" id="lv-state">These are the answers you gave.</div>';
+  h+='<p style="margin-top:10px"><button class="btn sm alt" onclick="leverReset()">Reset to your answers</button></p></div>';
+ }else{
+  h+='<div class="box rl"><h3>No cost figure is shown</h3><p style="color:var(--mut);font-size:14px">The sizing questions were answered without figures, and this report never invents money. Bring the real numbers to the architecture conversation and the sum takes two minutes.</p></div>';
+ }
+ /* ent contracts honesty */
+ if(S.lane==="ent"){
+  var sp2=sizeVal("z_spend");
+  h+='<div class="box dark"><h3>The other number, deliberately never turned into a saving</h3>';
+  var bandsTx=["","under {C}50,000","{C}50,000 to {C}150,000","{C}150,000 to {C}500,000","more than {C}500,000"];
+  if(sp2&&sp2.src==="typed"){
+   h+='<p style="font-size:14px;color:var(--mut)">On contract spend you answered in your own words: \u201C'+esc(sp2.label)+'\u201D. That is quoted and nothing more is done with it. S3M publishes a figure of around 60% lower licensing and operational spend against Cisco ISE class deployments: that is their benchmark from their own customer base, not your number, so it appears here as context only. A licensing saving is only honest against a real quote for your environment, and that is a conversation, not a calculation.</p>';
+  }else if(sp2&&sp2.v>0&&bandsTx[sp2.v]){
+   h+='<p style="font-size:14px;color:var(--mut)">You told us the access tool contracts cost <b>'+esc(tok(bandsTx[sp2.v]))+'</b> a year, combined. That band is recorded and nothing more is done with it. S3M publishes a figure of around 60% lower licensing and operational spend against Cisco ISE class deployments: that is their benchmark from their own customer base, not your number, so it appears here as context and is deliberately not applied to your band. A licensing saving is only honest against a real quote for your environment, and that is a conversation, not a calculation.</p>';}
+  else if(sp2&&sp2.v===0){h+='<p style="font-size:14px;color:var(--mut)">You preferred not to share the contract spend, and that is respected: no licensing figure appears anywhere in this report, and no saving is estimated against one.</p>';}
+  else{h+='<p style="font-size:14px;color:var(--mut)">No contract spend was given, so no licensing figure appears anywhere in this report, and no saving is estimated against one.</p>';}
+  h+='</div>';
+ }else{
+  var lost2=sizeVal("z_lost");
+  if(lost2){h+='<div class="box dark"><h3>The other number, deliberately not in money</h3><p style="font-size:14px;color:var(--mut)">You counted <b>'+lost2.v+' deal'+(lost2.v===1?"":"s")+' in the last year</b> that went away because the deployment model did not fit. That is a count of conversations, not a cost: converting it to money would need an average contract value and a win rate, and you gave neither. We are not going to guess them for you. If you want it priced, bring those two figures to the conversation and it goes in.</p></div>';}
+ }
+ h+='<div class="box"><h3>What is deliberately not in these numbers</h3><p style="font-size:14px;color:var(--mut)">Only the time you priced yourself is counted. '+(S.lane==="ent"?"The licence renewals themselves, the incident that a broken integration causes, the audit finding that a visibility gap becomes, and the breach exposure of the device nobody saw are all real, and none of them are in the figure above, because you did not price them and this report will not invent them for you.":"The licence passthrough on every contract, the deals filtered out before they reached you, and the client that churns after a slow onboarding are all real, and none of them are in the figure above, because you did not price them and this report will not invent them for you.")+'</p></div>';
+ h+='<p class="readnote">The cost is the symptom. Part 3 names each gap behind it, and the module accountable for closing it.</p></div>';
+ /* ================= PART 3 : FIX MAP ================= */
+ h+='<div class="sec" id="p3"><div class="pk"><span class="pn">PART 3</span></div><h2>The fix map</h2>';
+ h+='<p class="lead">Every gap matched to the S3M module accountable for closing it, in the same format for each, because a gap with no named fix is just a complaint. No packages and no price list: this section exists so every gap has a named owner, and the shape of anything beyond that stays a conversation.</p>';
+ /* modules legend */
+ var usedMods={};gp.forEach(function(r){(r.q.fix.mods||[]).forEach(function(mm){usedMods[mm]=1})});
+ ord.ids.forEach(function(id){(moveFor(id).mods||[]).forEach(function(mm){usedMods[mm]=1})});
+ var legend=Object.keys(usedMods);
+ if(!legend.length)legend=["conn","end","spot","apn"];
+ h+='<h3 style="margin:4px 0 8px">The parts of S3M doing the work</h3><div class="readnote">Every fix below names one or more of these, so accountability is never vague. Nothing here carries a price.</div><div class="mods">';
+ legend.forEach(function(k){h+='<div class="mod"><b>'+esc(MODULES[k].n)+'</b>'+esc(MODULES[k].d)+'</div>'});
+ h+='</div>';
+ /* honest caveat from routing */
+ if(S.lane==="ent"){
+  if(stackA==="Nothing central"||stackA.indexOf("Homegrown")===0){
+   h+='<div class="box gl"><h3>One honest caveat before the map</h3><p style="font-size:14px;color:var(--mut)">You told us access today runs on \u201C'+esc(stackA)+'\u201D. S3M\u2019s first module can be live in days, and that claim stands, but consolidation starts from a map of what exists, and with no central system that mapping is the genuine first step. We would rather say that here than let you find it out later.</p></div>';
+  }else if(stackA&&stackA!=="A cloud only NAC"){
+   h+='<div class="box gl"><h3>One honest caveat before the map</h3><p style="font-size:14px;color:var(--mut)">You told us '+esc(stackA)+' sits at the centre today. Nothing below assumes a rip and replace: S3M migrates module by module, running alongside what you have until each piece is proven, and publishes a side by side comparison against '+esc(stackA.split(" or ")[0])+' you can hold it to. A migration promised as a weekend job is a promise to walk away from.</p></div>';
+  }else if(stackA==="A cloud only NAC"){
+   h+='<div class="box gl"><h3>One honest caveat before the map</h3><p style="font-size:14px;color:var(--mut)">You told us a cloud only NAC sits at the centre today. The honest difference is deployment choice: if cloud only serves you well, parts of this map matter less, and the parts that stand are the connection types it does not cover, cellular first among them.</p></div>';
+  }
+ }else{
+  if(stackA==="We do not offer managed access yet, but want to"){
+   h+='<div class="box gl"><h3>One honest caveat before the map</h3><p style="font-size:14px;color:var(--mut)">You told us the managed access line does not exist yet. So read this map as the shape of the service you would launch, not a diagnosis of one you run: the scores measure the stack and habits you have today, which is what the new line would inherit.</p></div>';
+  }else if(stackA==="Whatever each client already had"){
+   h+='<div class="box gl"><h3>One honest caveat before the map</h3><p style="font-size:14px;color:var(--mut)">You told us the service runs on whatever each client already had. Standardising from there is real work and nothing below pretends otherwise: the honest sequence is new clients on the platform first, and the existing base migrated at renewal, not in one heave.</p></div>';
+  }
+ }
+ if(cellNA){
+  h+='<div class="box dark"><h3>'+(S.lane==="ent"?"On cellular, since you have none":"On cellular, since it has never come up")+'</h3><p style="font-size:14px;color:var(--mut)">'+(S.lane==="ent"?"You told us there are no cellular or field devices, so nothing in this report scores that estate. Worth one sentence anyway: when field devices do arrive, they arrive outside every traditional access control, and that is the moment stacks grow their fifth console. This report simply flags the pattern so the decision gets made on purpose.":"You told us cellular estates have never come up in your pipeline. Worth one sentence anyway: fleets, IoT and OT sites are growing in exactly the industries that buy managed security, and almost no provider can serve them, so it is a service line question worth asking on purpose rather than by absence.")+'</p></div>';
+ }
+ /* gap cards */
+ h+='<h3 style="margin:18px 0 8px">Every gap, in your words, matched to the module accountable for it \u00B7 '+gp.length+' found</h3>';
+ h+='<div class="readnote">What counts as a gap, and how these are ordered: every scoring answer that came in under 6.5 of 10 is a gap. Under 4 is High severity, 4 to 6.5 is Medium, and they run worst first. The unit here is one answer, not one area, so two gaps can sit in the same area and each still gets its own card. No gap gets a shorter version than another: if it was worth flagging, it is worth naming the fix and the owner. It is a directional list to prioritise a conversation, not a substitute for somebody mapping your environment.</div>';
+ if(!gp.length){
+  h+='<div class="box gl"><h3>No gaps found</h3><p style="font-size:14px;color:var(--mut)">Every scored answer came in at 6.5 or above. The honest reading is that this check has little to sell you: the plan in Part 4 is written as strengthening, not rescue, and if nothing there earns its place, closing this tab is the right move.</p></div>';
+ }
+ gp.forEach(function(r,idx){
+  var arn=areaOf(r.area).nm,sv=sev(r.s);
+  h+='<div class="gap"><div class="gh"><span class="gt">GAP '+(idx+1)+' OF '+gp.length+' \u00B7 '+esc(arn.toUpperCase())+'</span><span><span class="pill '+(sv==="High"?"hi":"md")+'">'+sv.toUpperCase()+' SEVERITY</span></span></div>';
+  h+='<div class="gq">\u201C'+esc(tok(r.opt.t))+'\u201D</div>';
+  h+='<div class="cols"><div class="col"><div class="ch">WHAT YOU TOLD US</div>';
+  h+='<div class="fl"><b>In answer to</b>'+esc(tok(r.q.q))+'</div>';
+  h+='<div class="fl"><b>Flagged in</b>'+esc(arn)+' area, Part 1, scoring '+as[r.area].score.toFixed(1)+' of 10</div>';
+  h+='<div class="fl"><b>This answer scored</b>'+r.s.toFixed(1)+' of 10, which is what puts it on this list. Anything under 6.5 is a gap, and under 4 is High.</div>';
+  h+='<div class="fl"><b>Why it hurts</b>'+esc(r.q.hurt)+'</div>';
+  if(r.typed)h+='<div class="fl"><b>Your own words</b>\u201C'+esc(r.typed)+'\u201D \u00B7 quoted, never scored</div>';
+  h+='</div><div class="col"><div class="ch">THE FIX, AND WHO OWNS IT</div>';
+  h+='<div class="fl"><b>The work</b>'+esc(modNames(r.q.fix.mods))+' \u00B7 '+esc(r.q.fix.work)+'</div>';
+  h+='<div class="fl"><b>Why it closes this</b>'+esc(r.q.fix.closes)+'</div>';
+  h+='<div class="fl"><b>What good looks like</b>'+esc(r.q.fix.good)+'</div>';
+  h+='</div></div></div>';
+ });
+ h+='<p class="readnote">A map is not a plan. Part 4 sequences it: one move first, then the rest in order.</p></div>';
+
+ /* ================= PART 4 : PLAN ================= */
+ h+='<div class="sec" id="p4"><div class="pk"><span class="pn">PART 4</span></div><h2>The plan</h2>';
+ h+='<p class="lead">One move first, then ninety days sequenced. The order rule, printed so you can check it: moves run from the area holding the worst single answer, with one stated exception, the area your goal points at goes first. '+(ord.promoted?'That exception fired on your run: your goal promoted '+esc(areaOf(ord.ids[0]).nm)+' to the front.':'On your run, no promotion was needed: the goal and the worst answer point the same way.')+'</p>';
+ h+='<div class="goalbox"><span class="k">YOUR 12 MONTH GOAL, IN YOUR WORDS</span><div class="gq2">\u201C'+esc(g?g.t:(goalTyped||"Not stated"))+'\u201D</div><p style="font-size:13.5px;color:var(--mut)">We asked what one outcome you most want in the next twelve months. If a step below does not serve this, it did not make the plan.'+(goalTyped&&g?' You also added, in your own words: \u201C'+esc(goalTyped)+'\u201D.':'')+'</p></div>';
+ /* today / day 90 */
+ var worst3=gp.slice(0,3);
+ h+='<div class="states"><div class="box dark" style="margin:0"><span class="k m">TODAY \u00B7 CURRENT STATE</span><ul style="margin-top:10px">';
+ if(worst3.length){worst3.forEach(function(r){h+='<li>'+esc(tok(r.q.q))+'<br><b>\u201C'+esc(tok(r.opt.t))+'\u201D</b></li>'})}else{h+='<li>No answer scored under 6.5: the current state is already strong, and the plan below strengthens rather than rescues.</li>'}
+ h+='<li style="color:var(--mut)">In one sentence: '+esc(S.gate.co)+' is '+(S.lane==="ent"?"running a real network":"running a real service")+', but it leans on '+esc(w.nm)+' at '+w.score.toFixed(1)+' of 10'+(m?', and the cost in Part 2 recurs every month whether or not anyone measures it.':'.')+'</li>';
+ h+='</ul></div><div class="box dark" style="margin:0"><span class="k" style="color:var(--grn)">DAY 90 \u00B7 FUTURE STATE</span><ul style="margin-top:10px">';
+ h+='<li><b>'+esc(moveFor(ord.ids[0]).title)+'</b>, delivered as one contained piece of work with a measured before and after against the Part 2 figures.</li>';
+ h+='<li><b>'+esc(moveFor(ord.ids[1]).title)+'</b>, underway with a named owner, not waiting on a hire.</li>';
+ h+='<li>The next move chosen from the evidence in this report, not from whatever went wrong that week.</li>';
+ h+='<li style="color:var(--mut)">In one sentence: by day 90 the case argues itself, because the measured first move and the second one already exist.</li>';
+ h+='</ul></div></div>';
+ /* phases */
+ h+='<h3 style="margin:16px 0 8px">Your first 90 days: three phases, each with a named owner</h3>';
+ h+='<div class="readnote">Every phase names the S3M module doing the work, so nothing is ownerless. The sequence runs the order rule above.</div>';
+ var PH=[["PROVE IT","Weeks 1 to 4"],["CONNECT IT","Weeks 5 to 9"],["COMPOUND","Weeks 10 to 13"]];
+ var saves=m?phaseSaves(m.annual):null,cum=["15%","35%","55%"];
+ ord.ids.slice(0,3).forEach(function(id,i){
+  var mv=moveFor(id);
+  h+='<div class="phase"><div class="ph"><h3>'+esc(mv.title)+'</h3><span class="wk">'+PH[i][0]+' \u00B7 '+PH[i][1]+'</span></div>';
+  h+='<div class="own">DELIVERED BY: '+esc(modNames(mv.mods).toUpperCase())+'</div>';
+  h+='<p>'+esc(mv.line)+' '+(i===0?"Run small and measured: one contained piece of work with a before and after against the Part 2 figures.":(i===1?"With the first move proven, the second lands on ground that has already been cleared.":"The compounding phase: the first two moves hold while this one closes the remaining gap."))+'</p>';
+  if(saves)h+='<div class="rec">Cumulative cost avoided by the end of this phase: about '+cum[i]+' of the Part 2 figure, roughly '+fmt(saves[i])+'. An estimate, from your own figures, under the stated assumption below the chart.</div>';
+  h+='</div>';
+ });
+ var fourth=moveFor(ord.ids[3]);
+ h+='<div class="phase dash"><div class="ph"><h3>'+esc(fourth.title)+'</h3><span class="wk">FOLLOWS THE 90 DAYS</span></div><div class="own">DELIVERED BY: '+esc(modNames(fourth.mods).toUpperCase())+'</div><p>'+esc(fourth.line)+' It is fourth, not dropped: under the order rule, '+esc(areaOf(ord.ids[3]).nm)+' holds the least damaging single answer of the four areas, so it waits its turn rather than diluting the first three.</p></div>';
+ /* trajectory */
+ if(m){
+  h+='<h3 style="margin:20px 0 8px">The trajectory: what standing still costs at each milestone</h3>';
+  h+='<div class="box chartbox">'+chartSVG(m.annual)+'</div>';
+  h+='<div class="readnote"><b>How to read it:</b> the line starts at your Part 2 figure of '+fmt(m.annual)+' and falls as each phase lands: 15% by day 30, 35% by day 60, 55% by day 90. Worked in your own figures: day 90 = '+fmt(m.annual)+' \u00D7 45% = '+fmt(m.annual*.45)+' still exposed. Each dot is a milestone and lower is better. <b>What drives this line:</b> the three phases directly above, in the same order, and each drop is a phase landing. The 15, 35 and 55% shares are stated planning assumptions, conservative and cumulative: they are not S3M claims and they are not measured results. They exist so the line can be drawn, and they get replaced by real milestones in a live engagement. The starting figure is yours.</div>';
+  h+='<div class="tiles"><div class="tile"><div class="tl">Back by day 30</div><div class="tv">'+fmt(saves[0])+'</div><div class="td">Cumulative cost avoided once phase one lands.</div></div><div class="tile"><div class="tl">Back by day 90</div><div class="tv">'+fmt(saves[2])+'</div><div class="td">Cumulative, across all three phases.</div></div><div class="tile"><div class="tl">Annual run rate at day 90</div><div class="tv">'+fmt(saves[2])+'</div><div class="td">What the day 90 position is worth every year it holds.</div></div></div>';
+ }
+ /* start small */
+ h+='<div class="box hl"><span class="k">START SMALL, STACK WINS</span><h3 style="margin-top:8px">'+(S.lane==="ent"?"A two week pilot, one connection type, one site":"A two week pilot, one client, one module")+'</h3><p style="font-size:14px;color:var(--mut)">'+(S.lane==="ent"?"The smallest version of phase one. Pick one site and one connection type, put its first module on the platform, and measure two things against Part 2: the hours that week spent operating that piece, and whether the old console for it was opened at all. Nothing rolled out, nothing committed. Small enough to say yes to this month, real enough to change how next quarter runs.":"The smallest version of phase one. Pick one willing client and one module, deploy it from a template, and measure two things against Part 2: the engineer hours it took, and whether it repeated the runbook or rewrote it. Nothing migrated, nothing committed. Small enough to say yes to this month, real enough to change how the next client goes live.")+'</p></div>';
+ h+='<div class="states"><div class="box" style="margin:0"><h3>Why now</h3><ul>';
+ h+='<li>Nothing in this plan needs a rip and replace. The first module runs alongside what you have until it is proven.</li>';
+ h+='<li>'+(S.lane==="ent"?"First module live in days, not the 9 to 18 months an enterprise NAC project usually runs.":"The deployment cost in Part 2 is paid again on every new client until the template exists, so every month of delay has a price you have already computed.")+'</li>';
+ h+='<li>The order rule was built to isolate exactly one place to start, so the first ninety days do not need a steering committee.</li>';
+ h+='</ul></div><div class="box" style="margin:0"><h3>The return</h3><ul>';
+ if(m)h+='<li>The '+fmt(m.annual)+' a year you priced yourself in Part 2, avoided month by month as the phases land.</li>';
+ h+='<li>'+(S.lane==="ent"?"A stack that can be audited from one place, and a console count everyone can name.":"A service that compounds: the twentieth client cheaper than the third, from one console.")+'</li>';
+ h+='<li>Estimates, from your own figures, never invented.</li>';
+ h+='</ul></div></div>';
+ h+='<p class="readnote">If the plan looks right, check the workings. Part 5 shows them.</p></div>';
+
+ /* ================= PART 5 : RECEIPTS ================= */
+ h+='<div class="sec" id="p5"><div class="pk"><span class="pn">PART 5</span></div><h2>The receipts</h2>';
+ h+='<p class="lead">Every answer changed something in this report, and here is the trace, so you can check the working. If this was forwarded to you: it came from a four minute check answered by a colleague, and everything above traces back to these answers. Typed answers are quoted word for word, shape what the report says, and never change a score, with one exception: a typed figure on a sizing question is used as the number, and says so where it is used.</p>';
+ var gapIds={};gp.forEach(function(r,i){gapIds[r.q.id]=i+1});
+ L.questions.forEach(function(q){
+  var a=S.ans[q.id],ty=(S.typed[q.id]||"").trim();
+  var tapped=null,route="";
+  if(q.kind==="goal"){tapped=g?g.t:null;route="Quoted at the top of Part 4. Every phase is filtered through it, and it can promote its area to the front of the order.";}
+  else if(a!=null&&q.opts[a]){tapped=tok(q.opts[a].t);
+   var o=q.opts[a];
+   if(q.kind==="route")route=q.route;
+   else if(q.kind==="size")route=(q.id==="z_spend")?"Recorded as a band in Part 2 and deliberately never converted into a saving.":(q.id==="z_lost")?"Counted in Part 2 as a number of deals, deliberately never converted to money.":"One of the figures behind every money number in Part 2 and the trajectory in Part 4.";
+   else if(o.na)route=q.route;
+   else{route="Scored "+areaOf(q.area).nm+" at "+o.s.toFixed(1)+", shown as its own row in Part 1"+(gapIds[q.id]?", and became gap card "+gapIds[q.id]+" in Part 3.":". It scored 6.5 or above, so it did not become a gap.");}
+  }
+  if(tapped==null&&!ty)return;
+  h+='<div class="rcpt">';
+  h+='<div class="rq">'+(tapped!=null?'<span class="tag">TAPPED</span>':'')+(ty?'<span class="tag ty">TYPED</span>':'')+'In answer to: '+esc(tok(q.q||L.goalQ))+'</div>';
+  if(tapped!=null)h+='<div class="ra">\u201C'+esc(tapped)+'\u201D</div>';
+  if(ty)h+='<div class="ra" style="color:var(--amb)">\u201C'+esc(ty)+'\u201D <span style="font-size:11.5px;color:var(--dim)">\u00B7 your own words, quoted'+(q.kind==="size"&&/\d/.test(ty)?", and its figure used as your number in Part 2":", never scored")+'</span></div>';
+  h+='<div class="rr2">\u2192 '+esc(route||"Quoted for context. It changes the language, never a score.")+'</div>';
+  h+='</div>';
+ });
+ h+='<p class="readnote">Nothing you told us was decorative. If an answer is not listed above, it was not asked.</p></div>';
+
+ /* ================= APPENDIX ================= */
+ h+='<div class="sec" id="apx"><div class="pk"><span class="pn">APPENDIX</span></div><h2>How to read this report</h2>';
+ h+='<p class="lead">This glossary travels with the report, because reports get forwarded to people who never saw the questions.</p>';
+ var GLS=[
+  [L.title,L.whatShort+" It is not a security scan, not a penetration test and not a quote, and nothing in it touched your network."],
+  ["The five parts","Part 1 diagnoses, Part 2 prices the standing cost and holds the levers, Part 3 matches every gap to the S3M module that owns it, Part 4 sequences the first 90 days, Part 5 shows the working behind every claim."],
+  ["The verdict bands","Four rungs from Five consoles deep (under 4) up to One platform (8 or above), each defined where it appears. Your band is set by your weakest area, never averaged up."],
+  ["The four areas",A.map(function(a){return a.nm}).join(", ")+". Each scored 1 to 10 from tapped answers, with anchors stating what a 1 and a 10 look like, and every feeding answer shown as its own scored row."],
+  ["Access control score","The average of your four area scores, shown as a percentage. It answers how much of the stack is under control overall, while the verdict deliberately follows the weakest part instead."],
+  ["Painkiller or vitamin","Whether this is costing you now, or is insurance for later. The rule is printed in Part 1: a weakest area of 5 or below is a painkiller."],
+  ["What counts as a gap","Every scoring answer under 6.5 of 10, worst first, in Part 3 only, each beside the module that closes it. Under 4 is High severity, 4 to 6.5 is Medium. Directional, to prioritise a conversation."],
+  ["Money figures","Computed only from figures you supplied, with the arithmetic printed where they appear, one stated value per band rather than hidden ranges. This report never invents money, and carries no S3M prices anywhere."],
+  ["The trajectory percentages","Conservative, cumulative planning assumptions, 15, 35 and 55%, for how much of the Part 2 figure each phase moves, applied to your own number and stated wherever they are used."],
+  ["NAC","Network access control: the layer that decides which devices and people may connect to a network, and on what terms. S3M\u2019s core module, ConnGuard, is a NAC with the other connection types built around it."],
+  ["Private APN","A mobile network access point that belongs to you rather than the carrier\u2019s public default, so SIM based devices can be identity bound and policy controlled like everything else. S3M\u2019s APNZone is built for exactly this."]
+ ];
+ if(S.lane==="ent")GLS.push(["The working year","46 working weeks. Used in the annual figure in Part 2 so you can check the sum, and adjustable there as a lever, because it is our assumption, not your answer."]);
+ if(S.lane==="mssp")GLS.push(["Multi tenant","One installation serving every client, each walled from the others, managed from one console. The opposite of an instance per client."]);
+ GLS.forEach(function(x){h+='<div class="gls"><b>'+esc(x[0])+'</b><p>'+esc(x[1])+'</p></div>'});
+ if(m)h+='<p class="readnote" style="margin-top:14px">Every month on the current way of working spends about '+fmt(m.monthly)+' again. An estimate, from your own figures.</p>';
+ /* closing */
+ h+='<div class="closing"><span class="k">THE NEXT STEP</span><h2 style="margin:8px 0 6px">A 30 minute architecture conversation, not a sales call</h2>';
+ h+='<p style="color:var(--mut);font-size:14.5px;max-width:74ch">'+(S.lane==="ent"?"Your access stack as it runs today on one side of the table, and the consolidated version on the other. Bring whoever actually operates the consoles, not just the person who reports on them, and bring this report.":"Your service as it runs today on one side of the table, and the one platform version on the other. Bring the engineer who does the deployments, not just the person who prices them, and bring this report.")+' No sales pressure, no mandatory proof of concept: the same promise S3M makes on its own site.</p>';
+ h+='<div class="actions noprint">';
+ h+='<a class="btn" href="https://s3msecurity.com/contact/" target="_blank" rel="noopener">Book the conversation</a>';
+ h+='<button class="btn alt" onclick="downloadReport()">Download this report</button>';
+ h+='<button class="btn alt" onclick="window.print()">Print it</button>';
+ h+='<button class="btn alt" onclick="emailReport()">Email me this report</button>';
+ h+='<button class="btn alt" onclick="startAgain()">Start again</button>';
+ h+='</div>';
+ h+='<div class="ribbon"><div class="rb2" id="ribbonlabel">'+(S.live?"LIVE BUILD":"DEMO PREVIEW")+'</div>Honest by design, even where it costs the sale. Every money figure above is computed from numbers you supplied. Scores come only from tapped answers. Typed answers are quoted and never scored, unless they carry a figure on a sizing question, in which case that figure is used and credited to you. Unmeasured means unmeasured and is labelled as such. No prices for S3M appear anywhere in this report. Download saves a real copy of this page, Email opens a draft in your mail app, and the booking button opens s3msecurity.com.'+(S.live?"":" In the live version the report emails itself on unlock and posts the lead to the S3M team.")+'</div>';
+ h+='</div>';
+ h+='<div class="foot">S3M Security \u00B7 Easy Way to Connect \u00B7 Prepared '+dstr()+' \u00B7 Built for S3M Security</div>';
+
+ el("repbody").innerHTML=h;
+ wireReport();
+ window.scrollTo(0,0);
+}
+/* ---------- report wiring ---------- */
+function wireReport(){
+ document.querySelectorAll("[data-go]").forEach(function(n){
+  function go(){var t=el(n.getAttribute("data-go"));if(t)t.scrollIntoView({behavior:"smooth",block:"start"})}
+  n.addEventListener("click",go);
+  n.addEventListener("keydown",function(ev){if(ev.key==="Enter"){ev.preventDefault();go()}});
+ });
+ ["lv-h","lv-r","lv-w","lv-d","lv-n"].forEach(function(id){var s=el(id);if(s)s.addEventListener("input",leverTick)});
+}
+function leverTick(){
+ var m=money();if(!m)return;var annual,changed;
+ if(m.kind==="ent"){
+  var hv=+el("lv-h").value,rv=+el("lv-r").value,wv=+el("lv-w").value;
+  el("lv-h-v").textContent=hv;el("lv-r-v").textContent=fmt(rv);el("lv-w-v").textContent=wv;
+  annual=hv*rv*wv;changed=(hv!==m.h.v||rv!==m.r.v||wv!==46);
+ }else{
+  var dv=+el("lv-d").value,rv2=+el("lv-r").value,nv=+el("lv-n").value;
+  el("lv-d-v").textContent=dv;el("lv-r-v").textContent=fmt(rv2);el("lv-n-v").textContent=nv;
+  annual=dv*rv2*nv;changed=(dv!==m.d.v||rv2!==m.r.v||nv!==m.n.v);
+ }
+ el("lv-annual").textContent=fmt(annual);el("lv-month").textContent=fmt(annual/12);
+ var st=el("lv-state");st.textContent=changed?"Changed from your answers. The printed working above stays exactly as you answered it.":"These are the answers you gave.";
+ st.classList.toggle("chg",!!changed);
+}
+function leverReset(){
+ var m=money();if(!m)return;
+ if(m.kind==="ent"){el("lv-h").value=m.h.v;el("lv-r").value=m.r.v;el("lv-w").value=46}
+ else{el("lv-d").value=m.d.v;el("lv-r").value=m.r.v;el("lv-n").value=m.n.v}
+ leverTick();
+}
+/* ---------- actions ---------- */
+function downloadReport(){
+ try{
+  var clone=el("repbody").cloneNode(true);
+  clone.querySelectorAll(".noprint").forEach(function(n){n.remove()});
+  var css="";document.querySelectorAll("style").forEach(function(s){css+=s.textContent});
+  var doc='<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(lane().title)+' \u00B7 '+esc(S.gate.co||"")+'</title><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet"><style>'+css+'</style></head><body><div class="wrap report">'+clone.innerHTML+'</div></body></html>';
+  var b=new Blob([doc],{type:"text/html"}),u=URL.createObjectURL(b),a=document.createElement("a");
+  a.href=u;a.download=(lane().title.replace(/\s+/g,"-")+"-"+(S.gate.co||"report").replace(/[^\w-]+/g,"-")+".html");
+  document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);
+ }catch(e){}
+}
+function emailReport(){
+ var w=weakest(),m=money();
+ var body="My "+lane().title+" result:%0D%0A%0D%0AVerdict: "+encodeURIComponent(BANDS[bandIdx(w.score)].n)+" (weakest area "+encodeURIComponent(w.nm)+", "+w.score.toFixed(1)+" of 10)%0D%0A"+(m?("Annual cost of standing still, from my own figures: "+encodeURIComponent(fmt(m.annual))+"%0D%0A"):"")+"Gaps found: "+gaps().length+"%0D%0AFirst move: "+encodeURIComponent(moveFor(moveOrder().ids[0]).title)+"%0D%0A%0D%0AFull report: use Download this report in the app to keep the complete copy.";
+ location.href="mailto:"+encodeURIComponent(S.gate.em||"")+"?subject="+encodeURIComponent(lane().title+" \u00B7 "+(S.gate.co||""))+"&body="+body;
+}
+function startAgain(){S.ans={};S.typed={};S.gate={};S.i=0;HERO.nodes.forEach(function(n){n.on=false});goHome();drawHero();heroIntro()}
+/* ---------- init ---------- */
+function init(){
+ drawHero();heroIntro();measureSticky();
+ if(typeof window!=="undefined")window.addEventListener("resize",measureSticky);
+ if(location.protocol.indexOf("http")===0){
+  fetch("/api/config").then(function(r){return r.json()}).then(function(c){
+   S.live=true;S.liveEmail=!!(c&&c.email);
+   var gn=el("gate-live-note");if(gn)gn.textContent=S.liveEmail?"A summary of the report is emailed to this address on unlock.":"Details reach the S3M team; email delivery is not switched on yet.";
+  }).catch(function(){S.live=false});
+ }
+}
+init();
+</script>
+</body>
+</html>
